@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+export LC_ALL=C
 
 if [ "$#" -lt 1 ]; then
     echo "Usage: $0 <set-next <4-hex>|clear-next|reboot>" >&2
