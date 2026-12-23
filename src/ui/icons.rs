@@ -45,14 +45,77 @@ pub fn draw_app_logo(
     painter.rect_filled(stem, stem_w * 0.5, stem_color);
 }
 
-/// Stylized angular geometric C polygon opening right + 3 crisp diamond nodes.
+/// Crisp official CachyOS logo rendered from embedded SVG‑derived PNG.
 pub fn draw_cachyos_icon(painter: &Painter, rect: Rect, color: Color32) {
+    use egui::{ColorImage, TextureOptions};
+
+    static ICON_BYTES: &[u8] = include_bytes!("../../assets/icons/os-cachyos.png");
+    static DECODE_FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    let ctx = painter.ctx();
+    let key = egui::Id::unique("cachyos_icon_texture");
+
+    // 1. Try to read cached texture handle (read‑only lock).
+    let cached_id = ctx.data(|d| d.get_temp::<egui::TextureHandle>(key).map(|h| h.id()));
+
+    if let Some(id) = cached_id {
+        painter.image(
+            id,
+            rect,
+            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1.0, 1.0)),
+            color,
+        );
+        return;
+    }
+
+    // 2. If decode already failed earlier, skip PNG and fall back.
+    if DECODE_FAILED.load(std::sync::atomic::Ordering::Relaxed) {
+        draw_fallback_cachyos_icon(painter, rect, color);
+        return;
+    }
+
+    // 3. Decode PNG outside any egui lock.
+    let decoder = png::Decoder::new(std::io::Cursor::new(ICON_BYTES));
+    let (width, height, rgba) = match decoder.read_info() {
+        Ok(mut reader) => {
+            let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+            match reader.next_frame(&mut buf) {
+                Ok(info) => (info.width as usize, info.height as usize, buf),
+                Err(_) => {
+                    DECODE_FAILED.store(true, std::sync::atomic::Ordering::Relaxed);
+                    draw_fallback_cachyos_icon(painter, rect, color);
+                    return;
+                }
+            }
+        }
+        Err(_) => {
+            DECODE_FAILED.store(true, std::sync::atomic::Ordering::Relaxed);
+            draw_fallback_cachyos_icon(painter, rect, color);
+            return;
+        }
+    };
+
+    // 4. Load texture (outside any data/memory lock).
+    let image = ColorImage::from_rgba_unmultiplied([width, height], &rgba);
+    let handle = ctx.load_texture("cachyos_icon", image, TextureOptions::LINEAR);
+
+    // 5. Store handle with a short write lock.
+    ctx.data_mut(|d| d.insert_temp(key, handle.clone()));
+
+    painter.image(
+        handle.id(),
+        rect,
+        egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1.0, 1.0)),
+        color,
+    );
+}
+
+fn draw_fallback_cachyos_icon(painter: &Painter, rect: Rect, color: Color32) {
     let center = rect.center();
     let radius = rect.width().min(rect.height()) * 0.40;
     let thick = radius * 0.30;
     let r_mid = radius - thick * 0.5;
 
-    // Arc from 45° to 315° through top/left/bottom (opens right).
     let start = std::f32::consts::FRAC_PI_4;
     let end = start + std::f32::consts::PI * 1.5;
     let segments = 10;
@@ -64,7 +127,6 @@ pub fn draw_cachyos_icon(painter: &Painter, rect: Rect, color: Color32) {
     }
     painter.line(pts, Stroke::new(thick, color));
 
-    // 3 crisp diamond accent nodes on the right opening.
     let node = radius * 0.16;
     let nx = center.x + radius * 0.78;
     for dy in [-radius * 0.42, 0.0, radius * 0.42] {
