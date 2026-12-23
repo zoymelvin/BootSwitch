@@ -483,6 +483,146 @@ path                    \EFI\BOOT\BOOTX64.EFI
 description             UEFI OS
 "#;
 
+    const BCDEDIT_REAL_OUTPUT: &str = r#"Firmware Boot Manager
+---------------------
+identifier              {fwbootmgr}
+displayorder            {a5198228-f4c0-11f1-9cdd-ada50da86f4d}
+                        {bootmgr}
+                        {a5198229-f4c0-11f1-9cdd-ada50da86f4d}
+timeout                 1
+
+Windows Boot Manager
+--------------------
+identifier              {bootmgr}
+device                  partition=\Device\HarddiskVolume4
+path                    \EFI\MICROSOFT\BOOT\BOOTMGFW.EFI
+description             Windows Boot Manager
+locale                  en-US
+inherit                 {globalsettings}
+default                 {current}
+resumeobject            {a519822f-f4c0-11f1-9cdd-ada50da86f4d}
+displayorder            {current}
+toolsdisplayorder       {memdiag}
+timeout                 30
+
+Firmware Application (101fffff)
+-------------------------------
+identifier              {a5198228-f4c0-11f1-9cdd-ada50da86f4d}
+device                  partition=\Device\HarddiskVolume4
+path                    \EFI\CACHYOS\GRUBX64.EFI
+description             cachyos
+
+Firmware Application (101fffff)
+-------------------------------
+identifier              {a5198229-f4c0-11f1-9cdd-ada50da86f4d}
+device                  partition=\Device\HarddiskVolume4
+path                    \EFI\BOOT\BOOTX64.EFI
+description             UEFI OS"#;
+
+    fn make_variant_b() -> String {
+        let mut output = BCDEDIT_REAL_OUTPUT.to_string();
+        // Insert bootsequence between last displayorder continuation line and timeout
+        output = output.replace(
+            "displayorder            {a5198228-f4c0-11f1-9cdd-ada50da86f4d}\n                        {bootmgr}\n                        {a5198229-f4c0-11f1-9cdd-ada50da86f4d}\ntimeout                 1",
+            "displayorder            {a5198228-f4c0-11f1-9cdd-ada50da86f4d}\n                        {bootmgr}\n                        {a5198229-f4c0-11f1-9cdd-ada50da86f4d}\nbootsequence            {a5198228-f4c0-11f1-9cdd-ada50da86f4d}\ntimeout                 1"
+        );
+        output
+    }
+
+    fn make_variant_c() -> String {
+        let mut output = BCDEDIT_REAL_OUTPUT.to_string();
+        // Swap order: bootmgr first (hijacked)
+        output = output.replace(
+            "displayorder            {a5198228-f4c0-11f1-9cdd-ada50da86f4d}\n                        {bootmgr}\n                        {a5198229-f4c0-11f1-9cdd-ada50da86f4d}",
+            "displayorder            {bootmgr}\n                        {a5198228-f4c0-11f1-9cdd-ada50da86f4d}\n                        {a5198229-f4c0-11f1-9cdd-ada50da86f4d}"
+        );
+        output
+    }
+
+    #[test]
+    fn test_parse_real_output_variant_a() {
+        let state = parse_bcdedit_firmware(BCDEDIT_REAL_OUTPUT).unwrap();
+        assert_eq!(state.next, None);
+        assert_eq!(
+            state.order,
+            vec![
+                "{a5198228-f4c0-11f1-9cdd-ada50da86f4d}",
+                "{bootmgr}",
+                "{a5198229-f4c0-11f1-9cdd-ada50da86f4d}"
+            ]
+        );
+        assert_eq!(state.timeout_secs, Some(1));
+        assert_eq!(
+            state.linux_id.as_deref(),
+            Some("{a5198228-f4c0-11f1-9cdd-ada50da86f4d}")
+        );
+        assert_eq!(state.windows_id.as_deref(), Some("{bootmgr}"));
+        assert_eq!(
+            short_boot_id("{a5198228-f4c0-11f1-9cdd-ada50da86f4d}"),
+            "{a519…6f4d}"
+        );
+        assert!(!is_boot_order_hijacked_for(&state, true));
+    }
+
+    #[test]
+    fn test_parse_real_output_variant_b() {
+        let output = make_variant_b();
+        let state = parse_bcdedit_firmware(&output).unwrap();
+        assert_eq!(
+            state.next.as_deref(),
+            Some("{a5198228-f4c0-11f1-9cdd-ada50da86f4d}")
+        );
+        assert_eq!(
+            state.order,
+            vec![
+                "{a5198228-f4c0-11f1-9cdd-ada50da86f4d}",
+                "{bootmgr}",
+                "{a5198229-f4c0-11f1-9cdd-ada50da86f4d}"
+            ]
+        );
+        assert_eq!(state.timeout_secs, Some(1));
+        assert_eq!(
+            state.linux_id.as_deref(),
+            Some("{a5198228-f4c0-11f1-9cdd-ada50da86f4d}")
+        );
+        assert_eq!(state.windows_id.as_deref(), Some("{bootmgr}"));
+        assert!(!is_boot_order_hijacked_for(&state, true));
+    }
+
+    #[test]
+    fn test_parse_real_output_variant_c() {
+        let output = make_variant_c();
+        let state = parse_bcdedit_firmware(&output).unwrap();
+        assert_eq!(state.next, None);
+        assert_eq!(
+            state.order,
+            vec![
+                "{bootmgr}",
+                "{a5198228-f4c0-11f1-9cdd-ada50da86f4d}",
+                "{a5198229-f4c0-11f1-9cdd-ada50da86f4d}"
+            ]
+        );
+        assert_eq!(state.timeout_secs, Some(1));
+        assert_eq!(
+            state.linux_id.as_deref(),
+            Some("{a5198228-f4c0-11f1-9cdd-ada50da86f4d}")
+        );
+        assert_eq!(state.windows_id.as_deref(), Some("{bootmgr}"));
+        assert!(is_boot_order_hijacked_for(&state, true));
+        assert_eq!(
+            build_restore_order_cmd_for(&state, true),
+            "bcdedit /set {fwbootmgr} displayorder {a5198228-f4c0-11f1-9cdd-ada50da86f4d} {a5198229-f4c0-11f1-9cdd-ada50da86f4d} {bootmgr}"
+        );
+    }
+
+    #[test]
+    fn test_parse_with_crlf() {
+        let output = BCDEDIT_REAL_OUTPUT.replace('\n', "\r\n");
+        let state = parse_bcdedit_firmware(&output).unwrap();
+        assert_eq!(state.order.len(), 3);
+        assert_eq!(state.timeout_secs, Some(1));
+    }
+
     #[test]
     fn test_parse_bcdedit_firmware_with_bootsequence() {
         let state = parse_bcdedit_firmware(BCDEDIT_OUTPUT).unwrap();

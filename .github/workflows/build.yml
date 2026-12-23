@@ -1,0 +1,29 @@
+name: Build Windows binary
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Upload bootswitch.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bootswitch-windows
+          path: target/release/bootswitch.exe
+          if-no-files-found: error
