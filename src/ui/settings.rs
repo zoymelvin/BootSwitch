@@ -2,7 +2,7 @@ use eframe::egui::{self, Align2, CornerRadius, Frame, Margin, RichText, Sense, S
 
 use crate::config::{AppConfig, DefaultAction};
 use crate::i18n::{I18n, Lang, UiString as S};
-use crate::uefi::{BootState, validate_boot_id};
+use crate::uefi::{BootState, validate_boot_id, validate_windows_identifier};
 use crate::ui::{dry_run, icons, theme::Theme};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -387,10 +387,15 @@ pub fn draw(
                             .and_then(|b| b.current.as_ref())
                             .and_then(|id| boot.and_then(|b| b.entries.get(id)))
                             .map(|e| e.label.as_str());
+                        let current_full = if validate_boot_id(&current) {
+                            format!("Boot{current}")
+                        } else {
+                            current.clone()
+                        };
                         let current_text = match current_label {
-                            Some(l) if !current.is_empty() => format!("Boot{current} · {l}"),
+                            Some(l) if !current.is_empty() => format!("{current_full} · {l}"),
                             _ if current.is_empty() => I18n::get(lang, S::NoneLabel).to_string(),
-                            _ => format!("Boot{current}"),
+                            _ => current_full,
                         };
                         info_row(
                             ui,
@@ -412,10 +417,15 @@ pub fn draw(
                                     .and_then(|b| b.entries.get(id))
                                     .map(|e| e.label.as_str())
                                     .unwrap_or("");
-                                if l.is_empty() {
+                                let full = if validate_boot_id(id) {
                                     format!("Boot{id}")
                                 } else {
-                                    format!("Boot{id} · {l}")
+                                    id.clone()
+                                };
+                                if l.is_empty() {
+                                    full
+                                } else {
+                                    format!("{full} · {l}")
                                 }
                             })
                             .unwrap_or_else(|| I18n::get(lang, S::NoneLabel).to_string());
@@ -439,8 +449,13 @@ pub fn draw(
                             for id in ids {
                                 let e = &b.entries[id];
                                 let marker = if e.is_active { "● " } else { "○ " };
+                                let full = if validate_boot_id(id) {
+                                    format!("Boot{id}")
+                                } else {
+                                    id.clone()
+                                };
                                 ui.label(
-                                    RichText::new(format!("{}Boot{} · {}", marker, id, e.label))
+                                    RichText::new(format!("{}{} · {}", marker, full, e.label))
                                         .font(Theme::mono(10.0))
                                         .color(if e.is_active {
                                             Theme::ACCENT_TEXT
@@ -504,9 +519,16 @@ pub fn draw(
                         let target_id = selected_id.unwrap_or("<XXXX>");
                         let preview = dry_run::preview_for(target_id);
                         ui.label(
-                            RichText::new(I18n::get(lang, S::LinuxHelperCommands))
-                                .size(11.0)
-                                .color(Theme::TEXT_SECONDARY),
+                            RichText::new(I18n::get(
+                                lang,
+                                if cfg!(target_os = "windows") {
+                                    S::WindowsBcdeditCommands
+                                } else {
+                                    S::LinuxHelperCommands
+                                },
+                            ))
+                            .size(11.0)
+                            .color(Theme::TEXT_SECONDARY),
                         );
                         Frame::new()
                             .fill(Theme::BG_FOOTER)
@@ -521,12 +543,15 @@ pub fn draw(
                                             .color(Theme::TEXT_PRIMARY),
                                     );
                                 }
-                                let workaround = format!("# {}", I18n::get(lang, S::EvifarfsNote));
-                                ui.label(
-                                    RichText::new(workaround)
-                                        .font(Theme::mono(9.5))
-                                        .color(Theme::TEXT_MUTED),
-                                );
+                                if !cfg!(target_os = "windows") {
+                                    let workaround =
+                                        format!("# {}", I18n::get(lang, S::EvifarfsNote));
+                                    ui.label(
+                                        RichText::new(workaround)
+                                            .font(Theme::mono(9.5))
+                                            .color(Theme::TEXT_MUTED),
+                                    );
+                                }
                             });
                         ui.add_space(2.0);
                         ui.horizontal(|ui| {
@@ -538,13 +563,39 @@ pub fn draw(
                             let (text, color) = if mock {
                                 (I18n::get(lang, S::MockMode), Theme::ACCENT_TEXT)
                             } else if has_priv {
-                                (I18n::get(lang, S::HelperInstalled), Theme::STATUS_GREEN)
+                                (
+                                    I18n::get(
+                                        lang,
+                                        if cfg!(target_os = "windows") {
+                                            S::Admin
+                                        } else {
+                                            S::HelperInstalled
+                                        },
+                                    ),
+                                    Theme::STATUS_GREEN,
+                                )
                             } else {
-                                (I18n::get(lang, S::HelperNotInstalled), Theme::STATUS_AMBER)
+                                (
+                                    I18n::get(
+                                        lang,
+                                        if cfg!(target_os = "windows") {
+                                            S::AdminNeeded
+                                        } else {
+                                            S::HelperNotInstalled
+                                        },
+                                    ),
+                                    Theme::STATUS_AMBER,
+                                )
                             };
                             ui.label(RichText::new(text).size(11.0).color(color));
                         });
-                        if ui
+                        if cfg!(target_os = "windows") {
+                            ui.label(
+                                RichText::new(I18n::get(lang, S::UacNote))
+                                    .size(10.5)
+                                    .color(Theme::TEXT_MUTED),
+                            );
+                        } else if ui
                             .button(
                                 RichText::new(I18n::get(lang, S::CopyInstallCommand)).size(10.5),
                             )
@@ -612,14 +663,26 @@ fn override_row(
         );
         if resp.changed() {
             changed = true;
-            *err =
-                !input.trim().is_empty() && !validate_boot_id(&input.trim().to_ascii_uppercase());
+            let trimmed = input.trim();
+            let valid = if cfg!(target_os = "windows") {
+                validate_windows_identifier(trimmed)
+            } else {
+                validate_boot_id(&trimmed.to_ascii_uppercase())
+            };
+            *err = !trimmed.is_empty() && !valid;
         }
         if *err {
             ui.label(
-                RichText::new(I18n::get(lang, S::InvalidBootIdLabel))
-                    .size(10.0)
-                    .color(Theme::STATUS_AMBER),
+                RichText::new(I18n::get(
+                    lang,
+                    if cfg!(target_os = "windows") {
+                        S::InvalidWindowsIdLabel
+                    } else {
+                        S::InvalidBootIdLabel
+                    },
+                ))
+                .size(10.0)
+                .color(Theme::STATUS_AMBER),
             );
         }
     });
@@ -630,7 +693,11 @@ fn apply_override(input: &str, err: bool, slot: &mut Option<String>) {
     if err {
         return;
     }
-    let trimmed = input.trim().to_ascii_uppercase();
+    let trimmed = if cfg!(target_os = "windows") {
+        input.trim().to_string()
+    } else {
+        input.trim().to_ascii_uppercase()
+    };
     *slot = if trimmed.is_empty() {
         None
     } else {

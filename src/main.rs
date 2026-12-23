@@ -1,4 +1,8 @@
 #![allow(dead_code)] // Phase 3 surface (write actions, settings, dry-run) kept ahead of UI wiring
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 
 mod app;
 mod config;

@@ -3,7 +3,7 @@ use eframe::egui::{self, Align2, Painter, Rect, Stroke};
 use super::icons;
 use super::theme::Theme;
 use crate::i18n::{I18n, Lang, UiString};
-use crate::uefi::BootState;
+use crate::uefi::{BootState, short_boot_id};
 
 pub const HEIGHT: f32 = 32.0;
 
@@ -86,9 +86,29 @@ pub fn draw(
     // Shield + privilege state
     let shield_rect = Rect::from_center_size(egui::pos2(x + 5.0, cy), egui::vec2(11.0, 12.0));
     let (priv_label, priv_color) = if has_priv {
-        (I18n::get(lang, UiString::NoPasswd), Theme::STATUS_GREEN)
+        (
+            I18n::get(
+                lang,
+                if cfg!(target_os = "windows") {
+                    UiString::Admin
+                } else {
+                    UiString::NoPasswd
+                },
+            ),
+            Theme::STATUS_GREEN,
+        )
     } else {
-        (I18n::get(lang, UiString::HelperNeeded), Theme::STATUS_AMBER)
+        (
+            I18n::get(
+                lang,
+                if cfg!(target_os = "windows") {
+                    UiString::AdminNeeded
+                } else {
+                    UiString::HelperNeeded
+                },
+            ),
+            Theme::STATUS_AMBER,
+        )
     };
     icons::draw_shield(painter, shield_rect, priv_color);
     x += 15.0;
@@ -104,7 +124,17 @@ pub fn draw(
     // Right side, right-aligned
     let mut rx = rect.right() - 12.0;
     let (next_text, next_color) = match state.and_then(|s| s.next.as_deref()) {
-        Some(id) => (format!("BootNext: {id}"), Theme::ACCENT_TEXT),
+        Some(id) => (
+            format!(
+                "BootNext: {}",
+                if cfg!(target_os = "windows") {
+                    short_boot_id(id)
+                } else {
+                    id.to_string()
+                }
+            ),
+            Theme::ACCENT_TEXT,
+        ),
         None => (
             I18n::get(lang, UiString::BootNextEmpty).to_string(),
             Theme::TEXT_MUTED,
@@ -125,7 +155,15 @@ pub fn draw(
                 format!(
                     "{} {}",
                     I18n::get(lang, UiString::OrderPrefix),
-                    s.order.join(",")
+                    if cfg!(target_os = "windows") {
+                        s.order
+                            .iter()
+                            .map(|id| short_boot_id(id))
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    } else {
+                        s.order.join(",")
+                    }
                 )
             }
             _ => format!("{} —", I18n::get(lang, UiString::OrderPrefix)),

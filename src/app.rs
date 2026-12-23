@@ -184,6 +184,7 @@ impl BootSwitchApp {
         match self.running_target() {
             Some(CardTarget::CachyOs) => CardTarget::Windows,
             Some(CardTarget::Windows) => CardTarget::CachyOs,
+            None if cfg!(target_os = "windows") => CardTarget::CachyOs,
             None => CardTarget::Windows,
         }
     }
@@ -490,6 +491,7 @@ fn mock_state(windows_running: bool, mock_next: bool, mock_hijacked: bool) -> Bo
         id: id.to_string(),
         label: label.to_string(),
         description: String::new(),
+        path: String::new(),
         is_active: true,
     };
     let mut entries = HashMap::new();

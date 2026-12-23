@@ -1,5 +1,5 @@
 use crate::i18n::Lang;
-use crate::uefi::validate_boot_id;
+use crate::uefi::{validate_boot_id, validate_windows_identifier};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -58,8 +58,9 @@ impl AppConfig {
             Ok(mut config) => {
                 config.countdown_secs = config.countdown_secs.clamp(3, 15);
                 config.windows_boot_id_override =
-                    sanitize_override(config.windows_boot_id_override);
-                config.linux_boot_id_override = sanitize_override(config.linux_boot_id_override);
+                    sanitize_override_for_os(config.windows_boot_id_override);
+                config.linux_boot_id_override =
+                    sanitize_override_for_os(config.linux_boot_id_override);
                 config
             }
             Err(e) => {
@@ -80,8 +81,8 @@ impl AppConfig {
 
         let mut clean = self.clone();
         clean.countdown_secs = clean.countdown_secs.clamp(3, 15);
-        clean.windows_boot_id_override = sanitize_override(clean.windows_boot_id_override);
-        clean.linux_boot_id_override = sanitize_override(clean.linux_boot_id_override);
+        clean.windows_boot_id_override = sanitize_override_for_os(clean.windows_boot_id_override);
+        clean.linux_boot_id_override = sanitize_override_for_os(clean.linux_boot_id_override);
 
         let content =
             toml::to_string_pretty(&clean).map_err(|e| format!("serialize config: {e}"))?;
@@ -93,11 +94,29 @@ impl AppConfig {
     }
 }
 
-fn sanitize_override(value: Option<String>) -> Option<String> {
-    value.filter(|id| validate_boot_id(id))
+fn sanitize_override(value: Option<String>, windows: bool) -> Option<String> {
+    value.filter(|id| {
+        if windows {
+            validate_windows_identifier(id)
+        } else {
+            validate_boot_id(id)
+        }
+    })
+}
+
+fn sanitize_override_for_os(value: Option<String>) -> Option<String> {
+    sanitize_override(value, cfg!(target_os = "windows"))
 }
 
 fn config_path() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    if let Some(appdata) = std::env::var_os("APPDATA")
+        && !appdata.is_empty()
+    {
+        return PathBuf::from(appdata)
+            .join("bootswitch")
+            .join("config.toml");
+    }
     if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME")
         && !xdg.is_empty()
     {
@@ -175,6 +194,31 @@ mod tests {
         let path = dir.path().join("config.toml");
         fs::write(&path, "this is not valid toml = = =").unwrap();
         assert_eq!(AppConfig::load_from(&path), AppConfig::default());
+    }
+
+    #[test]
+    fn test_sanitize_override_platforms() {
+        assert_eq!(
+            sanitize_override(Some("0004".to_string()), false).as_deref(),
+            Some("0004")
+        );
+        assert_eq!(
+            sanitize_override(Some("{bootmgr}".to_string()), false),
+            None
+        );
+        assert_eq!(
+            sanitize_override(Some("{bootmgr}".to_string()), true).as_deref(),
+            Some("{bootmgr}")
+        );
+        assert_eq!(
+            sanitize_override(
+                Some("{9dea862c-5cdd-4e70-acc1-f32b344d4795}".to_string()),
+                true
+            )
+            .as_deref(),
+            Some("{9dea862c-5cdd-4e70-acc1-f32b344d4795}")
+        );
+        assert_eq!(sanitize_override(Some("0000".to_string()), true), None);
     }
 
     #[test]

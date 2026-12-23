@@ -5,6 +5,7 @@ pub struct BootEntry {
     pub id: String,
     pub label: String,
     pub description: String,
+    pub path: String,
     pub is_active: bool,
 }
 
@@ -21,6 +22,40 @@ pub struct BootState {
 
 pub fn validate_boot_id(id: &str) -> bool {
     id.len() == 4 && id.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+pub fn validate_windows_identifier(id: &str) -> bool {
+    if id.eq_ignore_ascii_case("{bootmgr}") {
+        return true;
+    }
+    let bytes = id.as_bytes();
+    if bytes.len() != 38 || bytes[0] != b'{' || bytes[37] != b'}' {
+        return false;
+    }
+    for (i, &b) in bytes[1..37].iter().enumerate() {
+        let is_dash = matches!(i, 8 | 13 | 18 | 23);
+        if is_dash {
+            if b != b'-' {
+                return false;
+            }
+        } else if !b.is_ascii_hexdigit() {
+            return false;
+        }
+    }
+    true
+}
+
+pub fn short_boot_id(id: &str) -> String {
+    if validate_boot_id(id) {
+        return format!("Boot{id}");
+    }
+    if id.eq_ignore_ascii_case("{bootmgr}") {
+        return id.to_string();
+    }
+    if validate_windows_identifier(id) {
+        return format!("{{{}…{}}}", &id[1..5], &id[33..37]);
+    }
+    id.to_string()
 }
 
 pub fn parse_efibootmgr(output: &str) -> Result<BootState, String> {
@@ -86,6 +121,7 @@ pub fn parse_efibootmgr(output: &str) -> Result<BootState, String> {
                     id: id.to_string(),
                     label,
                     description,
+                    path: String::new(),
                     is_active,
                 },
             );
@@ -112,13 +148,169 @@ fn find_device_path(s: &str) -> Option<usize> {
 }
 
 pub fn is_boot_order_hijacked(state: &BootState) -> bool {
+    is_boot_order_hijacked_for(state, cfg!(target_os = "windows"))
+}
+
+pub fn is_boot_order_hijacked_for(state: &BootState, windows: bool) -> bool {
     match (state.order.first(), &state.linux_id) {
-        (Some(first), Some(linux_id)) => first != linux_id,
+        (Some(first), Some(linux_id)) => {
+            if windows {
+                !first.eq_ignore_ascii_case(linux_id)
+            } else {
+                first != linux_id
+            }
+        }
         _ => false,
     }
 }
 
+pub fn parse_bcdedit_firmware(output: &str) -> Result<BootState, String> {
+    let mut state = BootState {
+        current: None,
+        next: None,
+        timeout_secs: None,
+        order: Vec::new(),
+        entries: HashMap::new(),
+        linux_id: None,
+        windows_id: None,
+    };
+
+    let mut block: Vec<&str> = Vec::new();
+    let mut blocks: Vec<Vec<&str>> = Vec::new();
+    for raw in output.lines() {
+        let line = raw.trim_end_matches('\r');
+        if line.trim().is_empty() {
+            if !block.is_empty() {
+                blocks.push(std::mem::take(&mut block));
+            }
+        } else {
+            block.push(line);
+        }
+    }
+    if !block.is_empty() {
+        blocks.push(block);
+    }
+
+    for lines in blocks {
+        let mut identifier = String::new();
+        let mut description = String::new();
+        let mut path = String::new();
+        let mut displayorder = String::new();
+        let mut bootsequence = String::new();
+        let mut timeout_raw = String::new();
+        let mut current_key: Option<&str> = None;
+
+        for (idx, line) in lines.iter().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if idx == 0 || trimmed.chars().all(|c| c == '-') {
+                continue;
+            }
+            if line.starts_with(' ') || line.starts_with('\t') {
+                match current_key {
+                    Some("displayorder") => {
+                        displayorder.push(' ');
+                        displayorder.push_str(trimmed);
+                    }
+                    Some("bootsequence") if bootsequence.is_empty() => {
+                        bootsequence.push_str(trimmed);
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            let mut parts = trimmed.splitn(2, char::is_whitespace);
+            let key = parts.next().unwrap_or("");
+            let value = parts.next().unwrap_or("").trim();
+            let key_lower = key.to_ascii_lowercase();
+            current_key = match key_lower.as_str() {
+                "identifier" => Some("identifier"),
+                "description" => Some("description"),
+                "path" => Some("path"),
+                "displayorder" => Some("displayorder"),
+                "bootsequence" => Some("bootsequence"),
+                "timeout" => Some("timeout"),
+                _ => None,
+            };
+            match key_lower.as_str() {
+                "identifier" => identifier = value.to_string(),
+                "description" => description = value.to_string(),
+                "path" => path = value.to_string(),
+                "displayorder" => displayorder = value.to_string(),
+                "bootsequence" => bootsequence = value.to_string(),
+                "timeout" => timeout_raw = value.to_string(),
+                _ => {}
+            }
+        }
+
+        if identifier.eq_ignore_ascii_case("{fwbootmgr}") {
+            state.order = braced_tokens(&displayorder);
+            state.next = braced_tokens(&bootsequence).into_iter().next();
+            state.timeout_secs = timeout_raw
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<u32>().ok())
+                .and_then(|v| u8::try_from(v).ok());
+            continue;
+        }
+
+        if identifier.is_empty() {
+            continue;
+        }
+
+        let haystack_label = description.to_ascii_lowercase();
+        let haystack_path = path.to_ascii_lowercase();
+        if state.linux_id.is_none()
+            && (haystack_label.contains("cachyos") || haystack_path.contains("grubx64.efi"))
+        {
+            state.linux_id = Some(identifier.clone());
+        }
+        if state.windows_id.is_none()
+            && (identifier.eq_ignore_ascii_case("{bootmgr}")
+                || haystack_label.contains("windows boot manager")
+                || haystack_path.contains("bootmgfw.efi"))
+        {
+            state.windows_id = Some(identifier.clone());
+        }
+
+        let entry = BootEntry {
+            id: identifier.clone(),
+            label: if description.is_empty() {
+                identifier.clone()
+            } else {
+                description
+            },
+            description: path.clone(),
+            path,
+            is_active: true,
+        };
+        state.entries.insert(identifier, entry);
+    }
+
+    Ok(state)
+}
+
+fn braced_tokens(input: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut rest = input;
+    while let Some(start) = rest.find('{') {
+        let after = &rest[start..];
+        let Some(end) = after.find('}') else {
+            break;
+        };
+        tokens.push(after[..=end].to_string());
+        rest = &after[end + 1..];
+    }
+    tokens
+}
+
 pub fn build_restore_order_cmd(state: &BootState) -> String {
+    build_restore_order_cmd_for(state, cfg!(target_os = "windows"))
+}
+
+pub fn build_restore_order_cmd_for(state: &BootState, windows: bool) -> String {
     let mut restored = Vec::new();
     if let Some(linux_id) = &state.linux_id {
         restored.push(linux_id.clone());
@@ -135,7 +327,14 @@ pub fn build_restore_order_cmd(state: &BootState) -> String {
     if restored.is_empty() {
         restored = state.order.clone();
     }
-    format!("sudo efibootmgr -o {}", restored.join(","))
+    if windows {
+        format!(
+            "bcdedit /set {{fwbootmgr}} displayorder {}",
+            restored.join(" ")
+        )
+    } else {
+        format!("sudo efibootmgr -o {}", restored.join(","))
+    }
 }
 
 #[cfg(test)]
@@ -222,6 +421,127 @@ Boot0005* UEFI OS\tHD(1,GPT,fe8aaebc-28d1-4831-9082-8d391d01a7f6,0x1000,0x100000
         assert_eq!(
             build_restore_order_cmd(&hijacked),
             "sudo efibootmgr -o 0004,0005,0000"
+        );
+    }
+
+    #[test]
+    fn test_validate_windows_identifier() {
+        assert!(validate_windows_identifier("{bootmgr}"));
+        assert!(validate_windows_identifier("{BOOTMGR}"));
+        assert!(validate_windows_identifier(
+            "{9dea862c-5cdd-4e70-acc1-f32b344d4795}"
+        ));
+        assert!(validate_windows_identifier(
+            "{9DEA862C-5CDD-4E70-ACC1-F32B344D4795}"
+        ));
+        assert!(!validate_windows_identifier("0000"));
+        assert!(!validate_windows_identifier("{bad}"));
+        assert!(!validate_windows_identifier(
+            "{9dea862c-5cdd-4e70-acc1-f32b344d4795} && calc"
+        ));
+        assert!(!validate_windows_identifier(""));
+    }
+
+    #[test]
+    fn test_short_boot_id() {
+        assert_eq!(short_boot_id("0004"), "Boot0004");
+        assert_eq!(short_boot_id("{bootmgr}"), "{bootmgr}");
+        assert_eq!(
+            short_boot_id("{9dea862c-5cdd-4e70-acc1-f32b344d4795}"),
+            "{9dea…4795}"
+        );
+    }
+
+    const BCDEDIT_OUTPUT: &str = r#"Firmware Boot Manager
+---------------------
+identifier              {fwbootmgr}
+displayorder            {12345678-1234-1234-1234-123456789abc}
+                        {bootmgr}
+                        {aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}
+timeout                 1
+bootsequence            {12345678-1234-1234-1234-123456789abc}
+
+Windows Boot Manager
+--------------------
+identifier              {bootmgr}
+device                  partition=\Device\HarddiskVolume1
+path                    \EFI\MICROSOFT\BOOT\BOOTMGFW.EFI
+description             Windows Boot Manager
+
+Firmware Application
+--------------------
+identifier              {12345678-1234-1234-1234-123456789abc}
+device                  partition=\Device\HarddiskVolume1
+path                    \EFI\CACHYOS\GRUBX64.EFI
+description             cachyos
+
+Firmware Application
+--------------------
+identifier              {aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}
+device                  partition=\Device\HarddiskVolume1
+path                    \EFI\BOOT\BOOTX64.EFI
+description             UEFI OS
+"#;
+
+    #[test]
+    fn test_parse_bcdedit_firmware_with_bootsequence() {
+        let state = parse_bcdedit_firmware(BCDEDIT_OUTPUT).unwrap();
+        assert_eq!(
+            state.linux_id.as_deref(),
+            Some("{12345678-1234-1234-1234-123456789abc}")
+        );
+        assert_eq!(state.windows_id.as_deref(), Some("{bootmgr}"));
+        assert_eq!(
+            state.order,
+            vec![
+                "{12345678-1234-1234-1234-123456789abc}",
+                "{bootmgr}",
+                "{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}"
+            ]
+        );
+        assert_eq!(
+            state.next.as_deref(),
+            Some("{12345678-1234-1234-1234-123456789abc}")
+        );
+        assert_eq!(state.timeout_secs, Some(1));
+        assert_eq!(
+            state.entries["{12345678-1234-1234-1234-123456789abc}"].label,
+            "cachyos"
+        );
+        assert_eq!(
+            state.entries["{12345678-1234-1234-1234-123456789abc}"].path,
+            "\\EFI\\CACHYOS\\GRUBX64.EFI"
+        );
+        assert_eq!(state.entries["{bootmgr}"].label, "Windows Boot Manager");
+        assert_eq!(
+            state.entries["{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}"].label,
+            "UEFI OS"
+        );
+        assert!(!is_boot_order_hijacked_for(&state, true));
+        assert_eq!(
+            build_restore_order_cmd_for(&state, true),
+            "bcdedit /set {fwbootmgr} displayorder {12345678-1234-1234-1234-123456789abc} {aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee} {bootmgr}"
+        );
+    }
+
+    #[test]
+    fn test_parse_bcdedit_firmware_without_bootsequence_and_hijacked() {
+        let output = BCDEDIT_OUTPUT
+            .replace('\n', "\r\n")
+            .replace(
+                "bootsequence            {12345678-1234-1234-1234-123456789abc}\r\n",
+                "",
+            )
+            .replace(
+                "displayorder            {12345678-1234-1234-1234-123456789abc}\r\n                        {bootmgr}",
+                "displayorder            {bootmgr}\r\n                        {12345678-1234-1234-1234-123456789abc}",
+            );
+        let state = parse_bcdedit_firmware(&output).unwrap();
+        assert_eq!(state.next, None);
+        assert!(is_boot_order_hijacked_for(&state, true));
+        assert_eq!(
+            build_restore_order_cmd_for(&state, true),
+            "bcdedit /set {fwbootmgr} displayorder {12345678-1234-1234-1234-123456789abc} {aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee} {bootmgr}"
         );
     }
 }

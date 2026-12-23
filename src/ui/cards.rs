@@ -3,7 +3,7 @@ use eframe::egui::{self, Align2, Painter, Rect, Sense, Stroke, StrokeKind, Ui};
 use super::icons;
 use super::theme::Theme;
 use crate::i18n::{I18n, Lang, UiString};
-use crate::uefi::BootState;
+use crate::uefi::{BootState, short_boot_id};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardTarget {
@@ -260,7 +260,7 @@ fn draw_card(
                 CardTarget::CachyOs => "GRUB",
                 CardTarget::Windows => "BOOTMGFW",
             };
-            format!("Boot{id} · {kind}")
+            format!("{} · {kind}", short_boot_id(id))
         }
         None => I18n::get(lang, UiString::NotFound).to_string(),
     };

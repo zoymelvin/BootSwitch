@@ -3,6 +3,7 @@ use eframe::egui::{
 };
 
 use crate::i18n::{I18n, Lang, UiString as S};
+use crate::uefi::short_boot_id;
 use crate::ui::icons;
 use crate::ui::theme::Theme;
 
@@ -154,7 +155,12 @@ pub fn draw(ui: &Ui, painter: &Painter, rect: Rect, lang: Lang, data: &BannerDat
             pos2(row.left() + 30.0, row.top()),
             pos2(btn.left() - 8.0, row.bottom()),
         );
-        let msg = format!("{}: Boot{} · {}", I18n::get(lang, S::NextBoot), id, label);
+        let msg = format!(
+            "{}: {} · {}",
+            I18n::get(lang, S::NextBoot),
+            short_boot_id(id),
+            label
+        );
         painter.with_clip_rect(clip).text(
             pos2(row.left() + 32.0, row.center().y),
             Align2::LEFT_CENTER,
@@ -218,7 +224,7 @@ pub fn draw(ui: &Ui, painter: &Painter, rect: Rect, lang: Lang, data: &BannerDat
             action = BannerAction::DismissError;
         }
         let mut text_right = close_rect.left() - 8.0;
-        if data.helper_warning {
+        if data.helper_warning && !cfg!(target_os = "windows") {
             let btn = Rect::from_min_size(
                 pos2(row.right() - 118.0, row.center().y - 12.0),
                 vec2(82.0, 24.0),
@@ -236,7 +242,11 @@ pub fn draw(ui: &Ui, painter: &Painter, rect: Rect, lang: Lang, data: &BannerDat
             }
         }
         let msg = if data.helper_warning {
-            I18n::get(lang, S::HelperNeededNotice)
+            if cfg!(target_os = "windows") {
+                I18n::get(lang, S::UacNote)
+            } else {
+                I18n::get(lang, S::HelperNeededNotice)
+            }
         } else {
             data.error.unwrap_or("")
         };

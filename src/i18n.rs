@@ -110,6 +110,11 @@ pub enum UiString {
     DryRunMenuLabel,
     CopiedLabel,
     HelperMissingBanner,
+    Admin,
+    AdminNeeded,
+    WindowsBcdeditCommands,
+    UacNote,
+    InvalidWindowsIdLabel,
 }
 
 pub struct I18n;
@@ -219,6 +224,11 @@ impl I18n {
             UiString::DryRunMenuLabel => "Dry Run (preview commands)",
             UiString::CopiedLabel => "Copied to clipboard",
             UiString::HelperMissingBanner => "Helper missing: boot actions are disabled.",
+            UiString::Admin => "Admin",
+            UiString::AdminNeeded => "Admin Needed",
+            UiString::WindowsBcdeditCommands => "Windows bcdedit commands",
+            UiString::UacNote => "Runs elevated via UAC (requireAdministrator).",
+            UiString::InvalidWindowsIdLabel => "Invalid Windows boot ID",
         }
     }
 
@@ -321,6 +331,11 @@ impl I18n {
             UiString::DryRunMenuLabel => "Dry Run (pratinjau perintah)",
             UiString::CopiedLabel => "Disalin ke clipboard",
             UiString::HelperMissingBanner => "Helper tidak ada: aksi boot dinonaktifkan.",
+            UiString::Admin => "Admin",
+            UiString::AdminNeeded => "Perlu Admin",
+            UiString::WindowsBcdeditCommands => "Perintah bcdedit Windows",
+            UiString::UacNote => "Berjalan dengan elevasi UAC (requireAdministrator).",
+            UiString::InvalidWindowsIdLabel => "ID boot Windows tidak valid",
         }
     }
 }
@@ -413,6 +428,11 @@ mod tests {
         UiString::DryRunMenuLabel,
         UiString::CopiedLabel,
         UiString::HelperMissingBanner,
+        UiString::Admin,
+        UiString::AdminNeeded,
+        UiString::WindowsBcdeditCommands,
+        UiString::UacNote,
+        UiString::InvalidWindowsIdLabel,
     ];
 
     #[test]

@@ -1,6 +1,7 @@
 use eframe::egui::{self, Align2, CornerRadius, Frame, Margin, RichText, Sense, Stroke, UiBuilder};
 
 use crate::i18n::{I18n, Lang, UiString as S};
+use crate::uefi::short_boot_id;
 use crate::ui::theme::Theme;
 
 pub struct PreviewStrings {
@@ -27,13 +28,8 @@ impl PreviewStrings {
 pub fn preview_for(target_id: &str) -> PreviewStrings {
     #[cfg(target_os = "linux")]
     let p = crate::platform::linux::preview_commands(target_id);
-    #[cfg(not(target_os = "linux"))]
-    let p = crate::platform::CommandPreview {
-        set_next: format!("bootswitch-helper set-next {target_id}"),
-        clear_next: "bootswitch-helper clear-next".to_string(),
-        reboot: "bootswitch-helper reboot".to_string(),
-        fix_boot_order: String::new(),
-    };
+    #[cfg(target_os = "windows")]
+    let p = crate::platform::windows::preview_commands(target_id);
     PreviewStrings {
         set_next: p.set_next,
         clear_next: p.clear_next,
@@ -92,7 +88,7 @@ pub fn draw(
                             .color(Theme::TEXT_SECONDARY),
                     );
                     ui.label(
-                        RichText::new(format!("Boot{target_id}"))
+                        RichText::new(short_boot_id(target_id))
                             .font(Theme::mono(10.0))
                             .color(Theme::ACCENT_TEXT),
                     );
