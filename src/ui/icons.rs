@@ -143,9 +143,10 @@ pub fn draw_chevron_down(painter: &Painter, center: Pos2, size: f32, color: Colo
 
 pub fn draw_power_restart(painter: &Painter, center: Pos2, radius: f32, color: Color32) {
     let stroke = Stroke::new(1.5, color);
-    // Circular arc ~300° with arrow head, plus top vertical notch.
-    let start = -std::f32::consts::FRAC_PI_2 + 0.55;
-    let end = -std::f32::consts::FRAC_PI_2 - 0.55 + std::f32::consts::TAU;
+    // Open circular arc with a generous top gap so the stem reads cleanly.
+    let gap = 0.68;
+    let start = -std::f32::consts::FRAC_PI_2 + gap;
+    let end = -std::f32::consts::FRAC_PI_2 - gap + std::f32::consts::TAU;
     let segments = 16;
     let mut pts = Vec::with_capacity(segments + 1);
     for i in 0..=segments {
@@ -156,19 +157,18 @@ pub fn draw_power_restart(painter: &Painter, center: Pos2, radius: f32, color: C
     painter.line(pts, stroke);
 
     // Arrow head at the arc end.
-    let end_angle = start;
-    let tip = center + egui::Vec2::angled(end_angle) * radius;
-    let dir = egui::Vec2::angled(end_angle + std::f32::consts::FRAC_PI_2);
-    let head = radius * 0.55;
+    let tip = center + egui::Vec2::angled(start) * radius;
+    let dir = egui::Vec2::angled(start + std::f32::consts::FRAC_PI_2);
+    let head = radius * 0.52;
     let side = egui::vec2(-dir.y, dir.x) * head * 0.65;
     painter.line_segment([tip, tip - dir * head + side], stroke);
     painter.line_segment([tip, tip - dir * head - side], stroke);
 
-    // Vertical power notch.
+    // Vertical power stem, clear of the arc gap.
     painter.line_segment(
         [
-            center + egui::vec2(0.0, -radius * 1.15),
-            center + egui::vec2(0.0, -radius * 0.25),
+            center + egui::vec2(0.0, -radius * 1.02),
+            center + egui::vec2(0.0, -radius * 0.12),
         ],
         stroke,
     );
@@ -282,4 +282,141 @@ pub fn draw_shield(painter: &Painter, rect: Rect, color: Color32) {
         egui::pos2(cx, top),
     ];
     painter.line(pts, stroke);
+}
+
+pub fn draw_warning_triangle(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(1.3, color);
+    let c = rect.center();
+    let w = rect.width() * 0.5;
+    let h = rect.height() * 0.5;
+    painter.line(
+        vec![
+            egui::pos2(c.x, c.y - h),
+            egui::pos2(c.x + w, c.y + h * 0.85),
+            egui::pos2(c.x - w, c.y + h * 0.85),
+            egui::pos2(c.x, c.y - h),
+        ],
+        stroke,
+    );
+    painter.line_segment(
+        [
+            egui::pos2(c.x, c.y - h * 0.35),
+            egui::pos2(c.x, c.y + h * 0.35),
+        ],
+        stroke,
+    );
+    painter.circle_filled(egui::pos2(c.x, c.y + h * 0.62), 0.9, color);
+}
+
+pub fn draw_pin(painter: &Painter, center: Pos2, size: f32, color: Color32) {
+    let stroke = Stroke::new(1.4, color);
+    painter.circle_stroke(center + egui::vec2(0.0, -size * 0.22), size * 0.28, stroke);
+    painter.line_segment(
+        [
+            center + egui::vec2(0.0, size * 0.05),
+            center + egui::vec2(0.0, size * 0.65),
+        ],
+        stroke,
+    );
+    painter.line_segment(
+        [
+            center + egui::vec2(-size * 0.26, size * 0.14),
+            center + egui::vec2(size * 0.26, size * 0.14),
+        ],
+        stroke,
+    );
+}
+
+pub fn draw_clock(painter: &Painter, center: Pos2, radius: f32, color: Color32) {
+    let stroke = Stroke::new(1.4, color);
+    painter.circle_stroke(center, radius, stroke);
+    painter.line_segment([center, center + egui::vec2(0.0, -radius * 0.58)], stroke);
+    painter.line_segment(
+        [center, center + egui::vec2(radius * 0.42, radius * 0.2)],
+        stroke,
+    );
+}
+
+pub fn draw_terminal(painter: &Painter, center: Pos2, size: f32, color: Color32) {
+    let stroke = Stroke::new(1.3, color);
+    let rect = Rect::from_center_size(center, egui::vec2(size * 1.35, size));
+    painter.rect_stroke(rect, 2.5, stroke, egui::StrokeKind::Middle);
+    painter.line(
+        vec![
+            center + egui::vec2(-size * 0.42, -size * 0.16),
+            center + egui::vec2(-size * 0.12, size * 0.06),
+            center + egui::vec2(-size * 0.42, size * 0.28),
+        ],
+        stroke,
+    );
+    painter.line_segment(
+        [
+            center + egui::vec2(size * 0.02, size * 0.28),
+            center + egui::vec2(size * 0.36, size * 0.28),
+        ],
+        stroke,
+    );
+}
+
+fn dist_to_segment(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+    let (px, py) = p;
+    let (ax, ay) = a;
+    let (bx, by) = b;
+    let dx = bx - ax;
+    let dy = by - ay;
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 == 0.0 {
+        0.0
+    } else {
+        (((px - ax) * dx + (py - ay) * dy) / len2).clamp(0.0, 1.0)
+    };
+    let qx = ax + dx * t;
+    let qy = ay + dy * t;
+    ((px - qx).powi(2) + (py - qy).powi(2)).sqrt()
+}
+
+/// RGBA pixels for the window icon: BootSwitch opposing-arrow emblem.
+pub fn app_icon_rgba(size: u32) -> Vec<u8> {
+    let s = size as f32;
+    let half = (s * 0.045).max(1.2);
+    let top_y = s * 0.36;
+    let bot_y = s * 0.64;
+    let x0 = s * 0.18;
+    let x1 = s * 0.82;
+    let head = s * 0.15;
+    let top_segs = [
+        ((x0, top_y), (x1, top_y)),
+        ((x1 - head, top_y - head), (x1, top_y)),
+        ((x1 - head, top_y + head), (x1, top_y)),
+    ];
+    let bot_segs = [
+        ((x0, bot_y), (x1, bot_y)),
+        ((x0 + head, bot_y - head), (x0, bot_y)),
+        ((x0 + head, bot_y + head), (x0, bot_y)),
+    ];
+    let mut rgba = vec![0u8; (size * size * 4) as usize];
+    for y in 0..size {
+        for x in 0..size {
+            let p = (x as f32 + 0.5, y as f32 + 0.5);
+            let on_top = top_segs
+                .iter()
+                .any(|(a, b)| dist_to_segment(p, *a, *b) <= half);
+            let on_bot = bot_segs
+                .iter()
+                .any(|(a, b)| dist_to_segment(p, *a, *b) <= half);
+            let (r, g, b, a) = if on_top {
+                (0x6F, 0xA0, 0xD0, 255)
+            } else if on_bot {
+                (0xED, 0xED, 0xED, 255)
+            } else {
+                (0, 0, 0, 0)
+            };
+            let idx = ((y * size + x) * 4) as usize;
+            rgba[idx] = r;
+            rgba[idx + 1] = g;
+            rgba[idx + 2] = b;
+            rgba[idx + 3] = a;
+        }
+    }
+    rgba
 }

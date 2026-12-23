@@ -21,13 +21,20 @@ fn main() -> eframe::Result<()> {
         (FULL_WIDTH, FULL_HEIGHT)
     };
 
+    let icon_size = 64u32;
+    let icon = egui::IconData {
+        rgba: ui::icons::app_icon_rgba(icon_size),
+        width: icon_size,
+        height: icon_size,
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("BootSwitch")
             .with_app_id("bootswitch")
             .with_inner_size(egui::vec2(width, height))
-            .with_resizable(false)
-            .with_decorations(!config.use_native_decorations),
+            .with_resizable(true)
+            .with_icon(std::sync::Arc::new(icon))
+            .with_decorations(config.use_native_decorations),
         ..Default::default()
     };
 

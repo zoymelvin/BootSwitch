@@ -67,6 +67,49 @@ pub enum UiString {
     DryRunClearNext,
     DryRunReboot,
     DryRunClose,
+
+    // Phase 3: banners, popover, countdown, settings, dry run
+    RestartingToFmt,
+    CopyFix,
+    CopySetup,
+    ResetLabel,
+    HelperNeededNotice,
+    HijackFixNotice,
+    BackLabel,
+    GeneralTab,
+    UefiTab,
+    CommandsTab,
+    WindowModeLabel,
+    FullLabel,
+    CompactLabel,
+    InstantLabel,
+    CountdownOptionLabel,
+    FramelessLabel,
+    NativeLabel,
+    NativeFrameNote,
+    SavedLabel,
+    LinuxBootIdLabel,
+    WindowsBootIdLabel,
+    InvalidBootIdLabel,
+    ClearOverrides,
+    HelperStatusLabel,
+    HelperInstalled,
+    HelperNotInstalled,
+    EvifarfsNote,
+    CopyInstallCommand,
+    DryRunPreviewTitle,
+    BootOrderNotModifiedFmt,
+    CopyCommands,
+    BootCurrentLabel,
+    BootNextLabel,
+    BootOrderLabel,
+    TimeoutLabel,
+    DetectedEntriesLabel,
+    NoneLabel,
+    CountdownMenuFmt,
+    DryRunMenuLabel,
+    CopiedLabel,
+    HelperMissingBanner,
 }
 
 pub struct I18n;
@@ -130,6 +173,52 @@ impl I18n {
             UiString::DryRunClearNext => "Clear BootNext",
             UiString::DryRunReboot => "Reboot",
             UiString::DryRunClose => "Close",
+
+            UiString::RestartingToFmt => "Restarting to {} in {}s…",
+            UiString::CopyFix => "Copy Fix",
+            UiString::CopySetup => "Copy Setup",
+            UiString::ResetLabel => "Reset",
+            UiString::HelperNeededNotice => "Helper not installed. Real boot actions are disabled.",
+            UiString::HijackFixNotice => "BootOrder was changed. Restore it manually (copy only):",
+            UiString::BackLabel => "←",
+            UiString::GeneralTab => "General",
+            UiString::UefiTab => "UEFI",
+            UiString::CommandsTab => "Commands",
+            UiString::WindowModeLabel => "Window Mode",
+            UiString::FullLabel => "Full",
+            UiString::CompactLabel => "Compact",
+            UiString::InstantLabel => "Instant",
+            UiString::CountdownOptionLabel => "Countdown",
+            UiString::FramelessLabel => "Frameless",
+            UiString::NativeLabel => "Native",
+            UiString::NativeFrameNote => {
+                "Restart may be needed to apply the window frame on Wayland."
+            }
+            UiString::SavedLabel => "Saved",
+            UiString::LinuxBootIdLabel => "Linux Boot ID",
+            UiString::WindowsBootIdLabel => "Windows Boot ID",
+            UiString::InvalidBootIdLabel => "Invalid 4-hex ID",
+            UiString::ClearOverrides => "Clear Overrides",
+            UiString::HelperStatusLabel => "Helper status",
+            UiString::HelperInstalled => "Installed",
+            UiString::HelperNotInstalled => "Not installed",
+            UiString::EvifarfsNote => {
+                "Uses the /sys/firmware/efi/efivarfs workaround instead of efibootmgr -N."
+            }
+            UiString::CopyInstallCommand => "Copy install command",
+            UiString::DryRunPreviewTitle => "Dry Run Preview",
+            UiString::BootOrderNotModifiedFmt => "BootOrder ({}) will NOT be modified.",
+            UiString::CopyCommands => "Copy Commands",
+            UiString::BootCurrentLabel => "BootCurrent",
+            UiString::BootNextLabel => "BootNext",
+            UiString::BootOrderLabel => "BootOrder",
+            UiString::TimeoutLabel => "Timeout",
+            UiString::DetectedEntriesLabel => "Detected entries",
+            UiString::NoneLabel => "None",
+            UiString::CountdownMenuFmt => "Restart with countdown ({}s)",
+            UiString::DryRunMenuLabel => "Dry Run (preview commands)",
+            UiString::CopiedLabel => "Copied to clipboard",
+            UiString::HelperMissingBanner => "Helper missing: boot actions are disabled.",
         }
     }
 
@@ -184,6 +273,54 @@ impl I18n {
             UiString::DryRunClearNext => "Hapus BootNext",
             UiString::DryRunReboot => "Reboot",
             UiString::DryRunClose => "Tutup",
+
+            UiString::RestartingToFmt => "Restart ke {} dalam {}s…",
+            UiString::CopyFix => "Salin Perbaikan",
+            UiString::CopySetup => "Salin Setup",
+            UiString::ResetLabel => "Reset",
+            UiString::HelperNeededNotice => {
+                "Helper belum terpasang. Aksi boot nyata dinonaktifkan."
+            }
+            UiString::HijackFixNotice => "Urutan Boot diubah. Pulihkan manual (hanya salin):",
+            UiString::BackLabel => "←",
+            UiString::GeneralTab => "Umum",
+            UiString::UefiTab => "UEFI",
+            UiString::CommandsTab => "Perintah",
+            UiString::WindowModeLabel => "Mode Jendela",
+            UiString::FullLabel => "Penuh",
+            UiString::CompactLabel => "Ringkas",
+            UiString::InstantLabel => "Instan",
+            UiString::CountdownOptionLabel => "Hitung mundur",
+            UiString::FramelessLabel => "Tanpa bingkai",
+            UiString::NativeLabel => "Bawaan",
+            UiString::NativeFrameNote => {
+                "Restart mungkin diperlukan untuk menerapkan bingkai jendela di Wayland."
+            }
+            UiString::SavedLabel => "Tersimpan",
+            UiString::LinuxBootIdLabel => "ID Boot Linux",
+            UiString::WindowsBootIdLabel => "ID Boot Windows",
+            UiString::InvalidBootIdLabel => "ID 4-hex tidak valid",
+            UiString::ClearOverrides => "Hapus Override",
+            UiString::HelperStatusLabel => "Status helper",
+            UiString::HelperInstalled => "Terpasang",
+            UiString::HelperNotInstalled => "Belum terpasang",
+            UiString::EvifarfsNote => {
+                "Memakai workaround /sys/firmware/efi/efivarfs, bukan efibootmgr -N."
+            }
+            UiString::CopyInstallCommand => "Salin perintah install",
+            UiString::DryRunPreviewTitle => "Pratinjau Dry Run",
+            UiString::BootOrderNotModifiedFmt => "BootOrder ({}) TIDAK akan diubah.",
+            UiString::CopyCommands => "Salin Perintah",
+            UiString::BootCurrentLabel => "BootCurrent",
+            UiString::BootNextLabel => "BootNext",
+            UiString::BootOrderLabel => "BootOrder",
+            UiString::TimeoutLabel => "Timeout",
+            UiString::DetectedEntriesLabel => "Entri terdeteksi",
+            UiString::NoneLabel => "Kosong",
+            UiString::CountdownMenuFmt => "Restart dengan hitung mundur ({}s)",
+            UiString::DryRunMenuLabel => "Dry Run (pratinjau perintah)",
+            UiString::CopiedLabel => "Disalin ke clipboard",
+            UiString::HelperMissingBanner => "Helper tidak ada: aksi boot dinonaktifkan.",
         }
     }
 }
@@ -192,7 +329,7 @@ impl I18n {
 mod tests {
     use super::*;
 
-    const ALL_STRINGS: [UiString; 42] = [
+    const ALL_STRINGS: &[UiString] = &[
         UiString::Title,
         UiString::Subtitle,
         UiString::CurrentBoot,
@@ -235,6 +372,47 @@ mod tests {
         UiString::DryRunClearNext,
         UiString::DryRunReboot,
         UiString::DryRunClose,
+        UiString::RestartingToFmt,
+        UiString::CopyFix,
+        UiString::CopySetup,
+        UiString::ResetLabel,
+        UiString::HelperNeededNotice,
+        UiString::HijackFixNotice,
+        UiString::BackLabel,
+        UiString::GeneralTab,
+        UiString::UefiTab,
+        UiString::CommandsTab,
+        UiString::WindowModeLabel,
+        UiString::FullLabel,
+        UiString::CompactLabel,
+        UiString::InstantLabel,
+        UiString::CountdownOptionLabel,
+        UiString::FramelessLabel,
+        UiString::NativeLabel,
+        UiString::NativeFrameNote,
+        UiString::SavedLabel,
+        UiString::LinuxBootIdLabel,
+        UiString::WindowsBootIdLabel,
+        UiString::InvalidBootIdLabel,
+        UiString::ClearOverrides,
+        UiString::HelperStatusLabel,
+        UiString::HelperInstalled,
+        UiString::HelperNotInstalled,
+        UiString::EvifarfsNote,
+        UiString::CopyInstallCommand,
+        UiString::DryRunPreviewTitle,
+        UiString::BootOrderNotModifiedFmt,
+        UiString::CopyCommands,
+        UiString::BootCurrentLabel,
+        UiString::BootNextLabel,
+        UiString::BootOrderLabel,
+        UiString::TimeoutLabel,
+        UiString::DetectedEntriesLabel,
+        UiString::NoneLabel,
+        UiString::CountdownMenuFmt,
+        UiString::DryRunMenuLabel,
+        UiString::CopiedLabel,
+        UiString::HelperMissingBanner,
     ];
 
     #[test]
@@ -255,7 +433,7 @@ mod tests {
     #[test]
     fn test_all_strings_non_empty() {
         for lang in [Lang::En, Lang::Id] {
-            for string in ALL_STRINGS {
+            for &string in ALL_STRINGS {
                 assert!(
                     !I18n::get(lang, string).is_empty(),
                     "empty string for {string:?} in {lang:?}"

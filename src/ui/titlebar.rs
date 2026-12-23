@@ -177,7 +177,7 @@ pub fn draw(ui: &Ui, painter: &Painter, rect: Rect, lang: Lang, compact: bool) -
 
     let resp = ui
         .interact(gear_rect, ui.scope_id().with("tb_gear"), Sense::click())
-        .on_hover_text("Settings (Phase 3)");
+        .on_hover_text("Settings");
     if resp.hovered() {
         painter.rect_filled(gear_rect, 6.0, BTN_HOVER);
     }

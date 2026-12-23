@@ -144,9 +144,29 @@ fn draw_card(
         );
     }
 
+    let dense = rect.height() < 110.0;
+    let ultra = rect.height() < 72.0;
+
     // Icon
-    let icon_size = if compact { 30.0 } else { 42.0 };
-    let icon_top = rect.top() + if compact { 36.0 } else { 34.0 };
+    let icon_size = if ultra {
+        16.0
+    } else if dense {
+        22.0
+    } else if compact {
+        30.0
+    } else {
+        42.0
+    };
+    let icon_top = rect.top()
+        + if ultra {
+            4.0
+        } else if dense {
+            8.0
+        } else if compact {
+            36.0
+        } else {
+            34.0
+        };
     let icon_rect = Rect::from_center_size(
         egui::pos2(rect.center().x, icon_top + icon_size * 0.5),
         egui::vec2(icon_size, icon_size),
@@ -180,14 +200,27 @@ fn draw_card(
     } else {
         Theme::TEXT_SECONDARY
     };
+    let title_gap = if ultra {
+        1.5
+    } else if dense {
+        2.5
+    } else if compact {
+        5.0
+    } else {
+        8.0
+    };
+    let title_font = if ultra {
+        Theme::font(11.0)
+    } else if dense {
+        Theme::font(12.5)
+    } else {
+        Theme::font(14.0)
+    };
     let title_rect = painter.text(
-        egui::pos2(
-            rect.center().x,
-            icon_rect.bottom() + if compact { 5.0 } else { 8.0 },
-        ),
+        egui::pos2(rect.center().x, icon_rect.bottom() + title_gap),
         Align2::CENTER_TOP,
         title,
-        Theme::font(14.0),
+        title_font,
         title_color,
     );
 
@@ -202,16 +235,26 @@ fn draw_card(
         }
         None => I18n::get(lang, UiString::NotFound).to_string(),
     };
+    let mono_font = if ultra {
+        Theme::mono(8.5)
+    } else if dense {
+        Theme::mono(9.0)
+    } else {
+        Theme::mono(10.5)
+    };
     let mono_rect = painter.text(
-        egui::pos2(rect.center().x, title_rect.bottom() + 3.0),
+        egui::pos2(
+            rect.center().x,
+            title_rect.bottom() + if dense { 1.5 } else { 3.0 },
+        ),
         Align2::CENTER_TOP,
         mono_text,
-        Theme::mono(10.5),
+        mono_font,
         Theme::TEXT_MUTED,
     );
 
     // Short status text (Full mode only)
-    if !compact {
+    if !compact && !dense {
         let (status, color) = if running {
             (I18n::get(lang, UiString::CurrentBoot), Theme::STATUS_GREEN)
         } else if is_selected {

@@ -39,6 +39,13 @@ impl Theme {
     // Icons
     pub const ICON_IDLE: egui::Color32 = egui::Color32::from_rgb(0x8E, 0x8E, 0x8E); // #8E8E8E
 
+    // Banners, popover, countdown
+    pub const BANNER_WARN_BG: egui::Color32 = egui::Color32::from_rgb(0x1B, 0x16, 0x0F); // #1B160F
+    pub const BANNER_INFO_BG: egui::Color32 = egui::Color32::from_rgb(0x15, 0x18, 0x1C); // #15181C
+    pub const POPOVER_BORDER: egui::Color32 = egui::Color32::from_rgb(0x2E, 0x2E, 0x2E); // #2E2E2E
+    pub const COUNTDOWN_TRACK: egui::Color32 = egui::Color32::from_rgb(0x22, 0x43, 0x64); // #224364
+    pub const COUNTDOWN_FILL: egui::Color32 = egui::Color32::from_rgb(0x3F, 0x76, 0xAD); // #3F76AD
+
     pub fn font(size: f32) -> egui::FontId {
         egui::FontId::new(size, egui::FontFamily::Proportional)
     }
@@ -58,6 +65,27 @@ impl Theme {
             style.visuals.selection.bg_fill = Self::ACCENT_PRIMARY;
             style.visuals.selection.stroke = egui::Stroke::new(1.0, Self::ACCENT_TEXT);
             style.visuals.override_text_color = Some(Self::TEXT_PRIMARY);
+            let w = &mut style.visuals.widgets;
+            w.noninteractive.bg_fill = Self::BG_WINDOW;
+            w.noninteractive.weak_bg_fill = Self::BG_WINDOW;
+            w.noninteractive.bg_stroke = egui::Stroke::new(1.0, Self::BORDER_CARD);
+            w.noninteractive.fg_stroke = egui::Stroke::new(1.0, Self::TEXT_SECONDARY);
+            w.inactive.bg_fill = Self::BG_CARD;
+            w.inactive.weak_bg_fill = Self::BG_CARD;
+            w.inactive.bg_stroke = egui::Stroke::new(1.0, Self::BORDER_CARD);
+            w.inactive.fg_stroke = egui::Stroke::new(1.0, Self::TEXT_PRIMARY);
+            w.hovered.bg_fill = Self::BG_CARD_HOVER;
+            w.hovered.weak_bg_fill = Self::BG_CARD_HOVER;
+            w.hovered.bg_stroke = egui::Stroke::new(1.0, Self::BORDER_HOVER);
+            w.hovered.fg_stroke = egui::Stroke::new(1.0, Self::TEXT_PRIMARY);
+            w.active.bg_fill = Self::ACCENT_PRESSED;
+            w.active.weak_bg_fill = Self::ACCENT_PRESSED;
+            w.active.bg_stroke = egui::Stroke::new(1.0, Self::ACCENT_PRIMARY);
+            w.active.fg_stroke = egui::Stroke::new(1.0, Self::TEXT_PRIMARY);
+            w.open.bg_fill = Self::BG_POPOVER;
+            w.open.weak_bg_fill = Self::BG_POPOVER;
+            w.open.bg_stroke = egui::Stroke::new(1.0, Self::BORDER_HOVER);
+            w.open.fg_stroke = egui::Stroke::new(1.0, Self::TEXT_PRIMARY);
         });
     }
 
