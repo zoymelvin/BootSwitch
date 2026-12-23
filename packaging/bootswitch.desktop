@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=BootSwitch
+Comment=UEFI Boot Manager
+Exec=~/.local/bin/bootswitch
+Icon=bootswitch
+Terminal=false
+Categories=System;Utility;
+StartupWMClass=bootswitch

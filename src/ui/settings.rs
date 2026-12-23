@@ -95,9 +95,41 @@ fn segmented(ui: &mut egui::Ui, options: &[(&str, bool)], seg_w: f32) -> Option<
     clicked
 }
 
-fn labeled_row(ui: &mut egui::Ui, label: &str, width: f32) {
-    ui.label(RichText::new(label).size(11.5).color(Theme::TEXT_SECONDARY));
-    ui.add_space(width);
+const LABEL_W: f32 = 190.0;
+const CONTROL_W: f32 = 148.0;
+const ROW_H: f32 = 24.0;
+
+fn row_label(ui: &mut egui::Ui, label: &str, width: f32) {
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, ROW_H),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.label(RichText::new(label).size(11.5).color(Theme::TEXT_SECONDARY));
+        },
+    );
+}
+
+fn setting_row<R>(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.horizontal(|ui| {
+        row_label(ui, label, LABEL_W);
+        let gap = (ui.available_width() - CONTROL_W).max(0.0);
+        ui.add_space(gap);
+        ui.allocate_ui_with_layout(
+            egui::vec2(CONTROL_W, ROW_H),
+            egui::Layout::left_to_right(egui::Align::Center),
+            add,
+        )
+        .inner
+    })
+    .inner
+}
+
+pub fn content_height(tab: SettingsTab, entry_count: usize) -> f32 {
+    match tab {
+        SettingsTab::General => 250.0,
+        SettingsTab::Uefi => 285.0 + entry_count as f32 * 18.0,
+        SettingsTab::Commands => 210.0,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -108,6 +140,7 @@ pub fn draw(
     config: &mut AppConfig,
     state: &mut SettingsState,
     boot: Option<&BootState>,
+    selected_id: Option<&str>,
     has_priv: bool,
     mock: bool,
     now: f64,
@@ -185,30 +218,25 @@ pub fn draw(
                 match state.tab {
                     SettingsTab::General => {
                         // Language
-                        if let Some(l) = ui
-                            .horizontal(|ui| {
-                                labeled_row(ui, I18n::get(lang, S::LanguageLabel), 150.0);
-                                segmented(
-                                    ui,
-                                    &[
-                                        ("EN", config.language == Lang::En),
-                                        ("ID", config.language == Lang::Id),
-                                    ],
-                                    52.0,
-                                )
-                                .map(|i| if i == 0 { Lang::En } else { Lang::Id })
-                            })
-                            .inner
-                            && config.language != l
+                        if let Some(l) = setting_row(ui, I18n::get(lang, S::LanguageLabel), |ui| {
+                            segmented(
+                                ui,
+                                &[
+                                    ("EN", config.language == Lang::En),
+                                    ("ID", config.language == Lang::Id),
+                                ],
+                                52.0,
+                            )
+                            .map(|i| if i == 0 { Lang::En } else { Lang::Id })
+                        }) && config.language != l
                         {
                             config.language = l;
                             action = SettingsAction::ConfigChanged;
                         }
 
                         // Window Mode
-                        if let Some(i) = ui
-                            .horizontal(|ui| {
-                                labeled_row(ui, I18n::get(lang, S::WindowModeLabel), 150.0);
+                        if let Some(i) =
+                            setting_row(ui, I18n::get(lang, S::WindowModeLabel), |ui| {
                                 segmented(
                                     ui,
                                     &[
@@ -218,7 +246,6 @@ pub fn draw(
                                     66.0,
                                 )
                             })
-                            .inner
                         {
                             let compact = i == 1;
                             if config.compact_mode != compact {
@@ -228,9 +255,8 @@ pub fn draw(
                         }
 
                         // Default Action
-                        if let Some(i) = ui
-                            .horizontal(|ui| {
-                                labeled_row(ui, I18n::get(lang, S::DefaultActionLabel), 150.0);
+                        if let Some(i) =
+                            setting_row(ui, I18n::get(lang, S::DefaultActionLabel), |ui| {
                                 segmented(
                                     ui,
                                     &[
@@ -246,7 +272,6 @@ pub fn draw(
                                     72.0,
                                 )
                             })
-                            .inner
                         {
                             let next = if i == 0 {
                                 DefaultAction::Direct
@@ -260,8 +285,7 @@ pub fn draw(
                         }
 
                         // Countdown seconds stepper 3..=15
-                        ui.horizontal(|ui| {
-                            labeled_row(ui, I18n::get(lang, S::CountdownLabel), 150.0);
+                        setting_row(ui, I18n::get(lang, S::CountdownLabel), |ui| {
                             let (minus, minus_resp) =
                                 ui.allocate_exact_size(egui::vec2(26.0, 24.0), Sense::click());
                             let (val, _) =
@@ -312,13 +336,8 @@ pub fn draw(
                         });
 
                         // Window Frame
-                        if let Some(i) = ui
-                            .horizontal(|ui| {
-                                labeled_row(
-                                    ui,
-                                    I18n::get(lang, S::UseNativeDecorationsLabel),
-                                    150.0,
-                                );
+                        if let Some(i) =
+                            setting_row(ui, I18n::get(lang, S::UseNativeDecorationsLabel), |ui| {
                                 segmented(
                                     ui,
                                     &[
@@ -334,7 +353,6 @@ pub fn draw(
                                     72.0,
                                 )
                             })
-                            .inner
                         {
                             let native = i == 1;
                             if config.use_native_decorations != native {
@@ -342,11 +360,14 @@ pub fn draw(
                                 action = SettingsAction::ConfigChanged;
                             }
                         }
-                        ui.label(
-                            RichText::new(I18n::get(lang, S::NativeFrameNote))
-                                .size(10.0)
-                                .color(Theme::TEXT_MUTED),
-                        );
+                        ui.horizontal(|ui| {
+                            ui.add_space(LABEL_W);
+                            ui.label(
+                                RichText::new(I18n::get(lang, S::NativeFrameNote))
+                                    .size(10.0)
+                                    .color(Theme::TEXT_MUTED),
+                            );
+                        });
 
                         if now < state.saved_until {
                             ui.add_space(4.0);
@@ -438,12 +459,15 @@ pub fn draw(
                                 .color(Theme::TEXT_SECONDARY),
                         );
 
+                        let linux_hint = boot.and_then(|b| b.linux_id.as_deref()).unwrap_or("Auto");
+                        let win_hint = boot.and_then(|b| b.windows_id.as_deref()).unwrap_or("Auto");
                         let linux_changed = override_row(
                             ui,
                             lang,
                             I18n::get(lang, S::LinuxBootIdLabel),
                             &mut state.linux_input,
                             &mut state.linux_err,
+                            linux_hint,
                         );
                         if linux_changed {
                             apply_override(
@@ -459,6 +483,7 @@ pub fn draw(
                             I18n::get(lang, S::WindowsBootIdLabel),
                             &mut state.windows_input,
                             &mut state.windows_err,
+                            win_hint,
                         );
                         if win_changed {
                             apply_override(
@@ -476,13 +501,10 @@ pub fn draw(
                         }
                     }
                     SettingsTab::Commands => {
-                        let target_id = boot
-                            .and_then(|b| b.linux_id.as_ref().or(b.windows_id.as_ref()))
-                            .cloned()
-                            .unwrap_or_else(|| "XXXX".to_string());
-                        let preview = dry_run::preview_for(&target_id);
+                        let target_id = selected_id.unwrap_or("<XXXX>");
+                        let preview = dry_run::preview_for(target_id);
                         ui.label(
-                            RichText::new(I18n::get(lang, S::DryRunMode))
+                            RichText::new(I18n::get(lang, S::LinuxHelperCommands))
                                 .size(11.0)
                                 .color(Theme::TEXT_SECONDARY),
                         );
@@ -546,9 +568,12 @@ fn align_rect_left(rect: egui::Rect) -> egui::Pos2 {
 fn info_row(ui: &mut egui::Ui, label: &str, value: &str, lock: bool) {
     ui.horizontal(|ui| {
         ui.set_min_height(22.0);
-        ui.add_sized(
-            egui::vec2(124.0, 20.0),
-            egui::Label::new(RichText::new(label).size(10.5).color(Theme::TEXT_SECONDARY)),
+        ui.allocate_ui_with_layout(
+            egui::vec2(124.0, 22.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.label(RichText::new(label).size(10.5).color(Theme::TEXT_SECONDARY));
+            },
         );
         if lock {
             let (r, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), Sense::hover());
@@ -568,18 +593,22 @@ fn override_row(
     label: &str,
     input: &mut String,
     err: &mut bool,
+    hint: &str,
 ) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
-        ui.add_sized(
+        ui.allocate_ui_with_layout(
             egui::vec2(124.0, 22.0),
-            egui::Label::new(RichText::new(label).size(10.5).color(Theme::TEXT_SECONDARY)),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.label(RichText::new(label).size(10.5).color(Theme::TEXT_SECONDARY));
+            },
         );
         let resp = ui.add(
             egui::TextEdit::singleline(input)
                 .desired_width(68.0)
                 .font(Theme::mono(10.5))
-                .hint_text("0000"),
+                .hint_text(hint),
         );
         if resp.changed() {
             changed = true;

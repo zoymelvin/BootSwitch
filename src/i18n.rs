@@ -32,7 +32,7 @@ pub enum UiString {
     BootNextArmed,
     BootNextCleared,
     HijackDetected,
-    DryRunMode,
+    LinuxHelperCommands,
 
     // Cards
     CurrentBadge,
@@ -142,7 +142,7 @@ impl I18n {
             UiString::BootNextArmed => "BootNext armed for next reboot",
             UiString::BootNextCleared => "BootNext cleared",
             UiString::HijackDetected => "Boot order hijack detected",
-            UiString::DryRunMode => "Dry-run mode active",
+            UiString::LinuxHelperCommands => "Linux helper commands",
 
             UiString::CurrentBadge => "CURRENT",
             UiString::NotFound => "Not found",
@@ -151,12 +151,12 @@ impl I18n {
 
             UiString::SettingsTitle => "Settings",
             UiString::LanguageLabel => "Language",
-            UiString::CompactModeLabel => "Compact mode (420px)",
-            UiString::DefaultActionLabel => "Default action",
-            UiString::CountdownLabel => "Countdown seconds",
-            UiString::OverrideIdsLabel => "Override boot IDs",
-            UiString::UseNativeDecorationsLabel => "Use native window decorations",
-            UiString::SaveSettings => "Save settings",
+            UiString::CompactModeLabel => "Compact Mode (420px)",
+            UiString::DefaultActionLabel => "Default Action",
+            UiString::CountdownLabel => "Countdown Seconds",
+            UiString::OverrideIdsLabel => "Override Boot IDs",
+            UiString::UseNativeDecorationsLabel => "Use Native Window Decorations",
+            UiString::SaveSettings => "Save Settings",
 
             UiString::PrivilegedMode => "Privileged",
             UiString::UnprivilegedMode => "Unprivileged",
@@ -199,13 +199,13 @@ impl I18n {
             UiString::WindowsBootIdLabel => "Windows Boot ID",
             UiString::InvalidBootIdLabel => "Invalid 4-hex ID",
             UiString::ClearOverrides => "Clear Overrides",
-            UiString::HelperStatusLabel => "Helper status",
+            UiString::HelperStatusLabel => "Helper Status",
             UiString::HelperInstalled => "Installed",
             UiString::HelperNotInstalled => "Not installed",
             UiString::EvifarfsNote => {
                 "Uses the /sys/firmware/efi/efivarfs workaround instead of efibootmgr -N."
             }
-            UiString::CopyInstallCommand => "Copy install command",
+            UiString::CopyInstallCommand => "Copy Install Command",
             UiString::DryRunPreviewTitle => "Dry Run Preview",
             UiString::BootOrderNotModifiedFmt => "BootOrder ({}) will NOT be modified.",
             UiString::CopyCommands => "Copy Commands",
@@ -213,7 +213,7 @@ impl I18n {
             UiString::BootNextLabel => "BootNext",
             UiString::BootOrderLabel => "BootOrder",
             UiString::TimeoutLabel => "Timeout",
-            UiString::DetectedEntriesLabel => "Detected entries",
+            UiString::DetectedEntriesLabel => "Detected Entries",
             UiString::NoneLabel => "None",
             UiString::CountdownMenuFmt => "Restart with countdown ({}s)",
             UiString::DryRunMenuLabel => "Dry Run (preview commands)",
@@ -242,7 +242,7 @@ impl I18n {
             UiString::BootNextArmed => "BootNext siap untuk reboot berikutnya",
             UiString::BootNextCleared => "BootNext dihapus",
             UiString::HijackDetected => "Urutan boot terdeteksi diubah",
-            UiString::DryRunMode => "Mode uji-coba aktif",
+            UiString::LinuxHelperCommands => "Perintah helper Linux",
 
             UiString::CurrentBadge => "CURRENT",
             UiString::NotFound => "Tidak ditemukan",
@@ -345,7 +345,7 @@ mod tests {
         UiString::BootNextArmed,
         UiString::BootNextCleared,
         UiString::HijackDetected,
-        UiString::DryRunMode,
+        UiString::LinuxHelperCommands,
         UiString::CurrentBadge,
         UiString::NotFound,
         UiString::SelectedTarget,

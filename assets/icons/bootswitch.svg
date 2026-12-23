@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Opposing horizontal arrows: top-right accent, bottom-left neutral. -->
+  <g fill="none" stroke-width="8.64" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#6FA0D0" d="M16 46.72 H112 M90.88 25.6 L112 46.72 L90.88 67.84"/>
+    <path stroke="#EDEDED" d="M112 81.28 H16 M37.12 60.16 L16 81.28 L37.12 102.4"/>
+  </g>
+</svg>

@@ -24,8 +24,6 @@ pub const FULL_WIDTH: f32 = 620.0;
 pub const FULL_HEIGHT: f32 = 336.0;
 pub const COMPACT_WIDTH: f32 = 420.0;
 pub const COMPACT_HEIGHT: f32 = 284.0;
-pub const SETTINGS_HEIGHT_FULL: f32 = 540.0;
-pub const SETTINGS_HEIGHT_COMPACT: f32 = 530.0;
 pub const DRY_RUN_HEIGHT_FULL: f32 = 360.0;
 pub const DRY_RUN_HEIGHT_COMPACT: f32 = 350.0;
 const TOAST_SECS: f64 = 2.5;
@@ -577,11 +575,13 @@ impl eframe::App for BootSwitchApp {
             ),
             View::Settings => (
                 if compact { COMPACT_WIDTH } else { FULL_WIDTH },
-                if compact {
-                    SETTINGS_HEIGHT_COMPACT
-                } else {
-                    SETTINGS_HEIGHT_FULL
-                },
+                titlebar::HEIGHT
+                    + status_bar::HEIGHT
+                    + 2.0 * pad
+                    + settings::content_height(
+                        self.settings.tab,
+                        self.state.as_ref().map_or(0, |s| s.entries.len()),
+                    ),
             ),
             View::DryRun => (
                 if compact { COMPACT_WIDTH } else { FULL_WIDTH },
@@ -755,6 +755,7 @@ impl eframe::App for BootSwitchApp {
                     egui::pos2(full.left() + pad, title_rect.bottom() + pad),
                     egui::pos2(full.right() - pad, status_rect.top() - pad),
                 );
+                let selected_id = self.target_id(self.selected);
                 let action = settings::draw(
                     ui,
                     content_rect,
@@ -762,6 +763,7 @@ impl eframe::App for BootSwitchApp {
                     &mut self.config,
                     &mut self.settings,
                     self.state.as_ref(),
+                    selected_id.as_deref(),
                     self.has_priv,
                     self.flags.mock,
                     now,
