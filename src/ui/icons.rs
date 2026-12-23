@@ -2,62 +2,47 @@ use eframe::egui::{self, Color32, Painter, Pos2, Rect, Shape, Stroke};
 
 use super::theme::Theme;
 
-/// Two sleek opposing horizontal arrows:
-/// top-right `#6FA0D0`, bottom-left `#EDEDED`.
-pub fn draw_app_logo(painter: &Painter, center: Pos2, size: f32) {
-    let s = size * 0.5;
-    let stroke = (size * 0.09).max(1.2);
+/// Split Power Ring: off-white left C-arc, steel-blue right arc,
+/// narrow bottom gap, and light-blue rounded stem bridging the top gap.
+pub fn draw_app_logo(
+    painter: &Painter,
+    center: Pos2,
+    size: f32,
+    left_color: Color32,
+    right_color: Color32,
+    stem_color: Color32,
+) {
+    let stroke = (size * 0.15).max(1.6);
+    let radius = (size - stroke) * 0.5;
+    let bottom_gap = 0.10;
+    let top_gap = 0.26;
+    let segments = 20;
 
-    // Top arrow pointing right
-    let top_y = center.y - size * 0.18;
-    let color_top = Theme::ACCENT_TEXT;
-    painter.line_segment(
-        [
-            egui::pos2(center.x - s, top_y),
-            egui::pos2(center.x + s, top_y),
-        ],
-        Stroke::new(stroke, color_top),
-    );
-    let head = size * 0.22;
-    painter.line_segment(
-        [
-            egui::pos2(center.x + s - head, top_y - head),
-            egui::pos2(center.x + s, top_y),
-        ],
-        Stroke::new(stroke, color_top),
-    );
-    painter.line_segment(
-        [
-            egui::pos2(center.x + s - head, top_y + head),
-            egui::pos2(center.x + s, top_y),
-        ],
-        Stroke::new(stroke, color_top),
-    );
+    let arc = |painter: &Painter, start: f32, end: f32, color: Color32| {
+        let mut pts = Vec::with_capacity(segments + 1);
+        for i in 0..=segments {
+            let t = i as f32 / segments as f32;
+            let a = start + (end - start) * t;
+            pts.push(center + egui::Vec2::angled(a) * radius);
+        }
+        painter.line(pts, Stroke::new(stroke, color));
+    };
 
-    // Bottom arrow pointing left
-    let bot_y = center.y + size * 0.18;
-    let color_bot = Theme::TEXT_PRIMARY;
-    painter.line_segment(
-        [
-            egui::pos2(center.x + s, bot_y),
-            egui::pos2(center.x - s, bot_y),
-        ],
-        Stroke::new(stroke, color_bot),
+    let right_start = -std::f32::consts::FRAC_PI_2 + top_gap;
+    let right_end = std::f32::consts::FRAC_PI_2 - bottom_gap;
+    arc(painter, right_start, right_end, right_color);
+
+    let left_start = std::f32::consts::FRAC_PI_2 + bottom_gap;
+    let left_end = std::f32::consts::FRAC_PI_2 * 3.0 - top_gap;
+    arc(painter, left_start, left_end, left_color);
+
+    // Rounded vertical pill stem bridging the top gap.
+    let stem_w = stroke * 1.05;
+    let stem = Rect::from_min_max(
+        egui::pos2(center.x - stem_w * 0.5, center.y - size * 0.52),
+        egui::pos2(center.x + stem_w * 0.5, center.y - size * 0.10),
     );
-    painter.line_segment(
-        [
-            egui::pos2(center.x - s + head, bot_y - head),
-            egui::pos2(center.x - s, bot_y),
-        ],
-        Stroke::new(stroke, color_bot),
-    );
-    painter.line_segment(
-        [
-            egui::pos2(center.x - s + head, bot_y + head),
-            egui::pos2(center.x - s, bot_y),
-        ],
-        Stroke::new(stroke, color_bot),
-    );
+    painter.rect_filled(stem, stem_w * 0.5, stem_color);
 }
 
 /// Stylized angular geometric C polygon opening right + 3 crisp diamond nodes.
@@ -375,47 +360,85 @@ fn dist_to_segment(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
     ((px - qx).powi(2) + (py - qy).powi(2)).sqrt()
 }
 
-/// RGBA pixels for the window icon: BootSwitch opposing-arrow emblem.
+/// RGBA pixels for the window icon: Split Power Ring in an obsidian squircle.
 pub fn app_icon_rgba(size: u32) -> Vec<u8> {
+    const FILL: [u8; 3] = [0x14, 0x14, 0x14];
+    const BORDER: [u8; 3] = [0x2A, 0x2A, 0x2A];
+    const LEFT: [u8; 3] = [0xED, 0xED, 0xED];
+    const RIGHT: [u8; 3] = [0x3A, 0x73, 0xAE];
+    const STEM: [u8; 3] = [0x6F, 0xA0, 0xD0];
+
     let s = size as f32;
-    let half = (s * 0.045).max(1.2);
-    let top_y = s * 0.36;
-    let bot_y = s * 0.64;
-    let x0 = s * 0.18;
-    let x1 = s * 0.82;
-    let head = s * 0.15;
-    let top_segs = [
-        ((x0, top_y), (x1, top_y)),
-        ((x1 - head, top_y - head), (x1, top_y)),
-        ((x1 - head, top_y + head), (x1, top_y)),
-    ];
-    let bot_segs = [
-        ((x0, bot_y), (x1, bot_y)),
-        ((x0 + head, bot_y - head), (x0, bot_y)),
-        ((x0 + head, bot_y + head), (x0, bot_y)),
-    ];
+    let c = s * 0.5;
+    let inset = s * 0.06;
+    let half_extent = s * 0.5 - inset;
+    let corner = s * 0.24;
+    let border = 1.0;
+    let ring_r = s * 0.27;
+    let ring_half = s * 0.072;
+    let bottom_gap = 0.10f32;
+    let top_gap = 0.26f32;
+    let stem_r = s * 0.052;
+    let stem_a = (c, c - s * 0.46);
+    let stem_b = (c, c - s * 0.10);
+
     let mut rgba = vec![0u8; (size * size * 4) as usize];
+    let samples = 4;
+    let total = (samples * samples) as f32;
+
     for y in 0..size {
         for x in 0..size {
-            let p = (x as f32 + 0.5, y as f32 + 0.5);
-            let on_top = top_segs
-                .iter()
-                .any(|(a, b)| dist_to_segment(p, *a, *b) <= half);
-            let on_bot = bot_segs
-                .iter()
-                .any(|(a, b)| dist_to_segment(p, *a, *b) <= half);
-            let (r, g, b, a) = if on_top {
-                (0x6F, 0xA0, 0xD0, 255)
-            } else if on_bot {
-                (0xED, 0xED, 0xED, 255)
-            } else {
-                (0, 0, 0, 0)
-            };
+            let mut acc = [0.0f32; 4];
+            for sy in 0..samples {
+                for sx in 0..samples {
+                    let px = x as f32 + (sx as f32 + 0.5) / samples as f32;
+                    let py = y as f32 + (sy as f32 + 0.5) / samples as f32;
+
+                    let qx = (px - c).abs() - (half_extent - corner);
+                    let qy = (py - c).abs() - (half_extent - corner);
+                    let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt()
+                        + qx.max(qy).min(0.0)
+                        - corner;
+                    if outside > 0.0 {
+                        continue;
+                    }
+                    let mut color = if outside > -border { BORDER } else { FILL };
+
+                    let dx = px - c;
+                    let dy = py - c;
+                    let dist = (dx * dx + dy * dy).sqrt();
+                    if (dist - ring_r).abs() <= ring_half {
+                        let mut a = dy.atan2(dx);
+                        if a < -std::f32::consts::FRAC_PI_2 {
+                            a += std::f32::consts::TAU;
+                        }
+                        let right = (-std::f32::consts::FRAC_PI_2 + top_gap)
+                            ..=(std::f32::consts::FRAC_PI_2 - bottom_gap);
+                        let left = (std::f32::consts::FRAC_PI_2 + bottom_gap)
+                            ..=(std::f32::consts::FRAC_PI_2 * 3.0 - top_gap);
+                        if right.contains(&a) {
+                            color = RIGHT;
+                        } else if left.contains(&a) {
+                            color = LEFT;
+                        }
+                    }
+                    if dist_to_segment((px, py), stem_a, stem_b) <= stem_r {
+                        color = STEM;
+                    }
+                    acc[0] += color[0] as f32;
+                    acc[1] += color[1] as f32;
+                    acc[2] += color[2] as f32;
+                    acc[3] += 1.0;
+                }
+            }
+            let alpha = acc[3] / total;
             let idx = ((y * size + x) * 4) as usize;
-            rgba[idx] = r;
-            rgba[idx + 1] = g;
-            rgba[idx + 2] = b;
-            rgba[idx + 3] = a;
+            if alpha > 0.0 {
+                rgba[idx] = (acc[0] / acc[3]).round() as u8;
+                rgba[idx + 1] = (acc[1] / acc[3]).round() as u8;
+                rgba[idx + 2] = (acc[2] / acc[3]).round() as u8;
+                rgba[idx + 3] = (alpha * 255.0).round() as u8;
+            }
         }
     }
     rgba

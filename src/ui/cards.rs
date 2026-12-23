@@ -108,10 +108,22 @@ fn draw_card(
     };
     painter.rect(rect, 10.0, fill, border, StrokeKind::Inside);
 
+    let card_h = rect.height();
+    let dense = card_h < 110.0;
+    let ultra = card_h < 72.0;
+    let bottom_pad = if ultra { 4.0 } else { 8.0 };
+
     // Running pill (top-left)
-    if running {
+    let pill_top = if ultra {
+        4.0
+    } else if dense {
+        8.0
+    } else {
+        12.0
+    };
+    if running && pill_top + 18.0 <= card_h - bottom_pad {
         let pill = Rect::from_min_size(
-            egui::pos2(rect.left() + 12.0, rect.top() + 12.0),
+            egui::pos2(rect.left() + 12.0, rect.top() + pill_top),
             egui::vec2(68.0, 18.0),
         );
         painter.rect(
@@ -144,11 +156,8 @@ fn draw_card(
         );
     }
 
-    let dense = rect.height() < 110.0;
-    let ultra = rect.height() < 72.0;
-
-    // Icon
-    let icon_size = if ultra {
+    // Icon + text stack, shrunk/hidden to stay inside the card.
+    let desired_icon: f32 = if ultra {
         16.0
     } else if dense {
         22.0
@@ -167,6 +176,42 @@ fn draw_card(
         } else {
             34.0
         };
+    let title_gap = if ultra {
+        1.5
+    } else if dense {
+        2.5
+    } else if compact {
+        5.0
+    } else {
+        8.0
+    };
+    let mono_gap = if dense { 1.5 } else { 3.0 };
+    let title_font = if ultra {
+        Theme::font(11.0)
+    } else if dense {
+        Theme::font(12.5)
+    } else {
+        Theme::font(14.0)
+    };
+    let mono_font = if ultra {
+        Theme::mono(8.5)
+    } else if dense {
+        Theme::mono(9.0)
+    } else {
+        Theme::mono(10.5)
+    };
+    let status_font = Theme::font(11.0);
+    let measure = |font: &egui::FontId| {
+        painter
+            .layout_no_wrap("Ag".to_owned(), font.clone(), Theme::TEXT_PRIMARY)
+            .size()
+            .y
+    };
+    let title_h = measure(&title_font);
+    let mono_h = measure(&mono_font);
+    let status_h = measure(&status_font);
+    let reserved = icon_top - rect.top() + bottom_pad + title_gap + title_h + mono_gap + mono_h;
+    let icon_size = desired_icon.min((card_h - reserved).max(0.0));
     let icon_rect = Rect::from_center_size(
         egui::pos2(rect.center().x, icon_top + icon_size * 0.5),
         egui::vec2(icon_size, icon_size),
@@ -200,22 +245,6 @@ fn draw_card(
     } else {
         Theme::TEXT_SECONDARY
     };
-    let title_gap = if ultra {
-        1.5
-    } else if dense {
-        2.5
-    } else if compact {
-        5.0
-    } else {
-        8.0
-    };
-    let title_font = if ultra {
-        Theme::font(11.0)
-    } else if dense {
-        Theme::font(12.5)
-    } else {
-        Theme::font(14.0)
-    };
     let title_rect = painter.text(
         egui::pos2(rect.center().x, icon_rect.bottom() + title_gap),
         Align2::CENTER_TOP,
@@ -235,26 +264,16 @@ fn draw_card(
         }
         None => I18n::get(lang, UiString::NotFound).to_string(),
     };
-    let mono_font = if ultra {
-        Theme::mono(8.5)
-    } else if dense {
-        Theme::mono(9.0)
-    } else {
-        Theme::mono(10.5)
-    };
     let mono_rect = painter.text(
-        egui::pos2(
-            rect.center().x,
-            title_rect.bottom() + if dense { 1.5 } else { 3.0 },
-        ),
+        egui::pos2(rect.center().x, title_rect.bottom() + mono_gap),
         Align2::CENTER_TOP,
         mono_text,
         mono_font,
         Theme::TEXT_MUTED,
     );
 
-    // Short status text (Full mode only)
-    if !compact && !dense {
+    // Short status text (Full mode only, hidden when no room remains)
+    if !compact && !dense && mono_rect.bottom() + 4.0 + status_h <= rect.bottom() - bottom_pad {
         let (status, color) = if running {
             (I18n::get(lang, UiString::CurrentBoot), Theme::STATUS_GREEN)
         } else if is_selected {
@@ -269,7 +288,7 @@ fn draw_card(
             egui::pos2(rect.center().x, mono_rect.bottom() + 4.0),
             Align2::CENTER_TOP,
             status,
-            Theme::font(11.0),
+            status_font,
             color,
         );
     }

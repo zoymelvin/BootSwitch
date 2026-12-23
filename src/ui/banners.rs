@@ -9,6 +9,14 @@ use crate::ui::theme::Theme;
 pub const BANNER_H: f32 = 34.0;
 pub const BANNER_GAP: f32 = 8.0;
 
+pub fn height_for(count: usize) -> f32 {
+    if count == 0 {
+        0.0
+    } else {
+        count as f32 * BANNER_H + (count - 1) as f32 * BANNER_GAP
+    }
+}
+
 pub struct BannerData<'a> {
     /// Restore-order command for the hijack banner. Copy-only; never executed.
     pub hijack_fix: Option<&'a str>,
@@ -26,12 +34,7 @@ impl BannerData<'_> {
     }
 
     pub fn height(&self) -> f32 {
-        let n = self.count();
-        if n == 0 {
-            0.0
-        } else {
-            n as f32 * BANNER_H + (n - 1) as f32 * BANNER_GAP
-        }
+        height_for(self.count())
     }
 }
 

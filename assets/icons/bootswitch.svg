@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <!-- Opposing horizontal arrows: top-right accent, bottom-left neutral. -->
-  <g fill="none" stroke-width="8.64" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke="#6FA0D0" d="M16 46.72 H112 M90.88 25.6 L112 46.72 L90.88 67.84"/>
-    <path stroke="#EDEDED" d="M112 81.28 H16 M37.12 60.16 L16 81.28 L37.12 102.4"/>
+  <!-- Matte obsidian squircle -->
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="#141414" stroke="#2A2A2A" stroke-width="1.5"/>
+  <!-- Split Power Ring: steel-blue right arc, off-white left C-arc -->
+  <g fill="none" stroke-width="10" stroke-linecap="butt">
+    <path stroke="#3A73AE" d="M73.78 27.28 A38 38 0 0 1 67.79 101.81"/>
+    <path stroke="#EDEDED" d="M60.21 101.81 A38 38 0 0 1 54.22 27.28"/>
   </g>
+  <!-- Light-blue rounded stem bridging the top gap -->
+  <rect x="58.5" y="16" width="11" height="46" rx="5.5" fill="#6FA0D0"/>
 </svg>

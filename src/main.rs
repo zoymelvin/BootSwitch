@@ -7,7 +7,7 @@ mod platform;
 mod uefi;
 mod ui;
 
-use app::{BootSwitchApp, COMPACT_HEIGHT, COMPACT_WIDTH, FULL_HEIGHT, FULL_WIDTH, PreviewFlags};
+use app::{BootSwitchApp, PreviewFlags, compute_window_size, startup_banner_count};
 use config::AppConfig;
 use eframe::egui;
 
@@ -15,11 +15,9 @@ fn main() -> eframe::Result<()> {
     let flags = PreviewFlags::parse(std::env::args().skip(1));
     let config = AppConfig::load();
     let compact = flags.compact || config.compact_mode;
-    let (width, height) = if compact {
-        (COMPACT_WIDTH, COMPACT_HEIGHT)
-    } else {
-        (FULL_WIDTH, FULL_HEIGHT)
-    };
+    let banner_count = startup_banner_count(flags);
+    let (width, height) = compute_window_size(compact, banner_count);
+    let size = egui::vec2(width, height);
 
     let icon_size = 64u32;
     let icon = egui::IconData {
@@ -31,7 +29,9 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_title("BootSwitch")
             .with_app_id("bootswitch")
-            .with_inner_size(egui::vec2(width, height))
+            .with_inner_size(size)
+            .with_min_inner_size(size)
+            .with_max_inner_size(size)
             .with_resizable(true)
             .with_icon(std::sync::Arc::new(icon))
             .with_decorations(config.use_native_decorations),

@@ -28,6 +28,46 @@ pub const DRY_RUN_HEIGHT_FULL: f32 = 360.0;
 pub const DRY_RUN_HEIGHT_COMPACT: f32 = 350.0;
 const TOAST_SECS: f64 = 2.5;
 const HELPER_INSTALL_CMD: &str = "sudo sh scripts/install-helper.sh";
+const MAX_RESIZE_RETRIES: u8 = 5;
+const RESIZE_TOLERANCE: f32 = 2.0;
+
+pub fn banner_count_for(
+    flags: PreviewFlags,
+    state: Option<&BootState>,
+    has_priv: bool,
+    helper_dismissed: bool,
+    has_error: bool,
+) -> usize {
+    let hijack = state.is_some_and(uefi::is_boot_order_hijacked);
+    let next = state.is_some_and(|s| s.next.is_some());
+    let helper = !flags.mock && !has_priv && !helper_dismissed;
+    usize::from(hijack) + usize::from(next) + usize::from(has_error || helper)
+}
+
+pub fn compute_window_size(compact: bool, banner_count: usize) -> (f32, f32) {
+    let (width, base_h) = if compact {
+        (COMPACT_WIDTH, COMPACT_HEIGHT)
+    } else {
+        (FULL_WIDTH, FULL_HEIGHT)
+    };
+    let extra = if banner_count > 0 {
+        banners::height_for(banner_count) + 10.0
+    } else {
+        0.0
+    };
+    (width, base_h + extra)
+}
+
+pub fn startup_banner_count(flags: PreviewFlags) -> usize {
+    if flags.mock {
+        let state = mock_state(flags.mock_windows, flags.mock_next, flags.mock_hijacked);
+        return banner_count_for(flags, Some(&state), true, false, false);
+    }
+    match backend::read_state() {
+        Ok(state) => banner_count_for(flags, Some(&state), backend::has_privilege(), false, false),
+        Err(_) => banner_count_for(flags, None, backend::has_privilege(), false, true),
+    }
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PreviewFlags {
@@ -98,6 +138,7 @@ pub struct BootSwitchApp {
     error_banner: Option<String>,
     helper_dismissed: bool,
     last_size: Option<(f32, f32)>,
+    resize_retries: u8,
 }
 
 impl BootSwitchApp {
@@ -124,6 +165,7 @@ impl BootSwitchApp {
             error_banner: None,
             helper_dismissed: false,
             last_size: None,
+            resize_retries: 0,
         };
         app.reload();
         if let Some(err) = app.pending_error.take() {
@@ -558,21 +600,17 @@ impl eframe::App for BootSwitchApp {
             })
         });
         let helper_warning = !self.flags.mock && !self.has_priv && !self.helper_dismissed;
-        let banner_count = usize::from(hijack_fix.is_some())
-            + usize::from(next_locked.is_some())
-            + usize::from(self.error_banner.is_some() || helper_warning);
-        let banner_h = if banner_count == 0 {
-            0.0
-        } else {
-            banner_count as f32 * banners::BANNER_H
-                + (banner_count - 1) as f32 * banners::BANNER_GAP
-        };
+        let banner_count = banner_count_for(
+            self.flags,
+            self.state.as_ref(),
+            self.has_priv,
+            self.helper_dismissed,
+            self.error_banner.is_some(),
+        );
+        let banner_h = banners::height_for(banner_count);
 
         let (desired_w, base_h) = match self.view {
-            View::Main => (
-                if compact { COMPACT_WIDTH } else { FULL_WIDTH },
-                if compact { COMPACT_HEIGHT } else { FULL_HEIGHT },
-            ),
+            View::Main => compute_window_size(compact, banner_count),
             View::Settings => (
                 if compact { COMPACT_WIDTH } else { FULL_WIDTH },
                 titlebar::HEIGHT
@@ -592,19 +630,25 @@ impl eframe::App for BootSwitchApp {
                 },
             ),
         };
-        let extra = if self.view == View::Main && banner_count > 0 {
-            banner_h + 10.0
-        } else {
-            0.0
-        };
-        let desired_h = base_h + extra;
-        let desired = (desired_w, desired_h);
+        let desired = (desired_w, base_h);
         if self.last_size != Some(desired) {
-            let size = egui::vec2(desired_w, desired_h);
+            let size = egui::vec2(desired_w, base_h);
             ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(size));
             ctx.send_viewport_cmd(egui::ViewportCommand::MaxInnerSize(size));
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
             self.last_size = Some(desired);
+            self.resize_retries = 0;
+        } else if self.resize_retries < MAX_RESIZE_RETRIES {
+            let actual = ctx.input(|i| i.viewport().inner_rect).map(|r| r.size());
+            if actual.is_some_and(|s| {
+                (s.x - desired_w).abs() > RESIZE_TOLERANCE
+                    || (s.y - base_h).abs() > RESIZE_TOLERANCE
+            }) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
+                    desired_w, base_h,
+                )));
+                self.resize_retries += 1;
+            }
         }
 
         match self.view {
@@ -646,20 +690,22 @@ impl eframe::App for BootSwitchApp {
                 }
 
                 let action_top = status_rect.top() - pad - action_h;
-                let available_cards = (action_top - 8.0 - cursor).max(56.0);
+                let available_cards = (action_top - 8.0 - cursor).max(0.0);
                 let cards_rect = Rect::from_min_size(
                     egui::pos2(full.left() + pad, cursor),
                     egui::vec2(full.width() - 2.0 * pad, card_h.min(available_cards)),
                 );
-                if let Some(clicked) = cards::draw(
-                    ui,
-                    &painter,
-                    cards_rect,
-                    compact,
-                    lang,
-                    self.state.as_ref(),
-                    self.selected,
-                ) {
+                if cards_rect.height() > 1.0
+                    && let Some(clicked) = cards::draw(
+                        ui,
+                        &painter,
+                        cards_rect,
+                        compact,
+                        lang,
+                        self.state.as_ref(),
+                        self.selected,
+                    )
+                {
                     self.selected = clicked;
                 }
 
@@ -865,6 +911,29 @@ impl eframe::App for BootSwitchApp {
                             );
                         });
                 });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn banner_startup_size_is_taller_and_clean_sizes_exact() {
+        for compact in [false, true] {
+            let clean = compute_window_size(compact, 0);
+            let expected = if compact {
+                (COMPACT_WIDTH, COMPACT_HEIGHT)
+            } else {
+                (FULL_WIDTH, FULL_HEIGHT)
+            };
+            assert_eq!(clean, expected);
+            for banners in 1..=3 {
+                let with_banner = compute_window_size(compact, banners);
+                assert!(with_banner.1 > clean.1);
+                assert_eq!(with_banner.0, clean.0);
+            }
         }
     }
 }

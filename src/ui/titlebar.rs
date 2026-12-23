@@ -27,7 +27,14 @@ pub fn draw(ui: &Ui, painter: &Painter, rect: Rect, lang: Lang, compact: bool) -
     let cy = rect.center().y;
 
     // Left: logo + name + UEFI pill
-    icons::draw_app_logo(painter, egui::pos2(rect.left() + 22.0, cy), 18.0);
+    icons::draw_app_logo(
+        painter,
+        egui::pos2(rect.left() + 22.0, cy),
+        18.0,
+        Color32::from_rgb(0xED, 0xED, 0xED),
+        Color32::from_rgb(0x3A, 0x73, 0xAE),
+        Color32::from_rgb(0x6F, 0xA0, 0xD0),
+    );
     let title_rect = painter.text(
         egui::pos2(rect.left() + 40.0, cy),
         Align2::LEFT_CENTER,

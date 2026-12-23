@@ -2,7 +2,8 @@
 Type=Application
 Name=BootSwitch
 Comment=UEFI Boot Manager
-Exec=~/.local/bin/bootswitch
+# scripts/install-desktop.sh rewrites Exec to the absolute $HOME/.local/bin/bootswitch path.
+Exec=bootswitch
 Icon=bootswitch
 Terminal=false
 Categories=System;Utility;
