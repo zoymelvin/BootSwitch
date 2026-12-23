@@ -32,7 +32,7 @@ impl Default for AppConfig {
             compact_mode: false,
             default_action: DefaultAction::Direct,
             countdown_secs: 5,
-            use_native_decorations: true,
+            use_native_decorations: false,
             windows_boot_id_override: None,
             linux_boot_id_override: None,
         }
@@ -122,7 +122,7 @@ mod tests {
         assert!(!c.compact_mode);
         assert_eq!(c.default_action, DefaultAction::Direct);
         assert_eq!(c.countdown_secs, 5);
-        assert!(c.use_native_decorations);
+        assert!(!c.use_native_decorations);
         assert_eq!(c.windows_boot_id_override, None);
         assert_eq!(c.linux_boot_id_override, None);
     }

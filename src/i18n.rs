@@ -23,12 +23,22 @@ pub enum UiString {
     SetBootNextOnly,
     ResetBootNext,
     RestartToTarget,
+    RestartToWindows,
+    RestartToCachyOs,
+    RebootToGrub,
+    ComingInPhase3,
 
     // Banners
     BootNextArmed,
     BootNextCleared,
     HijackDetected,
     DryRunMode,
+
+    // Cards
+    CurrentBadge,
+    NotFound,
+    SelectedTarget,
+    Available,
 
     // Settings
     SettingsTitle,
@@ -43,6 +53,13 @@ pub enum UiString {
     // Status Bar
     PrivilegedMode,
     UnprivilegedMode,
+    UefiReady,
+    MockMode,
+    GrubSafe,
+    NoPasswd,
+    HelperNeeded,
+    BootNextEmpty,
+    OrderPrefix,
 
     // Dry Run Dialog
     DryRunTitle,
@@ -74,11 +91,20 @@ impl I18n {
             UiString::SetBootNextOnly => "Set BootNext only",
             UiString::ResetBootNext => "Reset BootNext",
             UiString::RestartToTarget => "Restart to target",
+            UiString::RestartToWindows => "Restart to Windows 11",
+            UiString::RestartToCachyOs => "Restart to CachyOS",
+            UiString::RebootToGrub => "Reboot to GRUB",
+            UiString::ComingInPhase3 => "Coming in Phase 3",
 
             UiString::BootNextArmed => "BootNext armed for next reboot",
             UiString::BootNextCleared => "BootNext cleared",
-            UiString::HijackDetected => "⚠️ Boot order hijack detected!",
-            UiString::DryRunMode => "🔧 Dry-run mode active",
+            UiString::HijackDetected => "Boot order hijack detected",
+            UiString::DryRunMode => "Dry-run mode active",
+
+            UiString::CurrentBadge => "CURRENT",
+            UiString::NotFound => "Not found",
+            UiString::SelectedTarget => "Selected target",
+            UiString::Available => "Available",
 
             UiString::SettingsTitle => "Settings",
             UiString::LanguageLabel => "Language",
@@ -89,8 +115,15 @@ impl I18n {
             UiString::UseNativeDecorationsLabel => "Use native window decorations",
             UiString::SaveSettings => "Save settings",
 
-            UiString::PrivilegedMode => "✅ Privileged",
-            UiString::UnprivilegedMode => "❌ Unprivileged",
+            UiString::PrivilegedMode => "Privileged",
+            UiString::UnprivilegedMode => "Unprivileged",
+            UiString::UefiReady => "UEFI Ready",
+            UiString::MockMode => "Mock Mode",
+            UiString::GrubSafe => "GRUB Safe",
+            UiString::NoPasswd => "NOPASSWD",
+            UiString::HelperNeeded => "Helper Needed",
+            UiString::BootNextEmpty => "BootNext: Empty",
+            UiString::OrderPrefix => "Order:",
 
             UiString::DryRunTitle => "Dry Run Commands",
             UiString::DryRunSetNext => "Set BootNext",
@@ -112,11 +145,20 @@ impl I18n {
             UiString::SetBootNextOnly => "Setel BootNext saja",
             UiString::ResetBootNext => "Reset BootNext",
             UiString::RestartToTarget => "Restart ke target",
+            UiString::RestartToWindows => "Restart ke Windows 11",
+            UiString::RestartToCachyOs => "Restart ke CachyOS",
+            UiString::RebootToGrub => "Reboot ke GRUB",
+            UiString::ComingInPhase3 => "Hadir di Phase 3",
 
             UiString::BootNextArmed => "BootNext siap untuk reboot berikutnya",
             UiString::BootNextCleared => "BootNext dihapus",
-            UiString::HijackDetected => "⚠️ Urutan boot terdeteksi diubah!",
-            UiString::DryRunMode => "🔧 Mode uji-coba aktif",
+            UiString::HijackDetected => "Urutan boot terdeteksi diubah",
+            UiString::DryRunMode => "Mode uji-coba aktif",
+
+            UiString::CurrentBadge => "CURRENT",
+            UiString::NotFound => "Tidak ditemukan",
+            UiString::SelectedTarget => "Target terpilih",
+            UiString::Available => "Tersedia",
 
             UiString::SettingsTitle => "Pengaturan",
             UiString::LanguageLabel => "Bahasa",
@@ -127,8 +169,15 @@ impl I18n {
             UiString::UseNativeDecorationsLabel => "Gunakan dekorasi jendela bawaan",
             UiString::SaveSettings => "Simpan pengaturan",
 
-            UiString::PrivilegedMode => "✅ Terprivilege",
-            UiString::UnprivilegedMode => "❌ Tidak terprivilege",
+            UiString::PrivilegedMode => "Terprivilege",
+            UiString::UnprivilegedMode => "Tidak terprivilege",
+            UiString::UefiReady => "UEFI Siap",
+            UiString::MockMode => "Mode Mock",
+            UiString::GrubSafe => "GRUB Aman",
+            UiString::NoPasswd => "NOPASSWD",
+            UiString::HelperNeeded => "Perlu Helper",
+            UiString::BootNextEmpty => "BootNext: Kosong",
+            UiString::OrderPrefix => "Order:",
 
             UiString::DryRunTitle => "Perintah Uji Coba",
             UiString::DryRunSetNext => "Setel BootNext",
@@ -143,7 +192,7 @@ impl I18n {
 mod tests {
     use super::*;
 
-    const ALL_STRINGS: [UiString; 27] = [
+    const ALL_STRINGS: [UiString; 42] = [
         UiString::Title,
         UiString::Subtitle,
         UiString::CurrentBoot,
@@ -152,10 +201,18 @@ mod tests {
         UiString::SetBootNextOnly,
         UiString::ResetBootNext,
         UiString::RestartToTarget,
+        UiString::RestartToWindows,
+        UiString::RestartToCachyOs,
+        UiString::RebootToGrub,
+        UiString::ComingInPhase3,
         UiString::BootNextArmed,
         UiString::BootNextCleared,
         UiString::HijackDetected,
         UiString::DryRunMode,
+        UiString::CurrentBadge,
+        UiString::NotFound,
+        UiString::SelectedTarget,
+        UiString::Available,
         UiString::SettingsTitle,
         UiString::LanguageLabel,
         UiString::CompactModeLabel,
@@ -166,6 +223,13 @@ mod tests {
         UiString::SaveSettings,
         UiString::PrivilegedMode,
         UiString::UnprivilegedMode,
+        UiString::UefiReady,
+        UiString::MockMode,
+        UiString::GrubSafe,
+        UiString::NoPasswd,
+        UiString::HelperNeeded,
+        UiString::BootNextEmpty,
+        UiString::OrderPrefix,
         UiString::DryRunTitle,
         UiString::DryRunSetNext,
         UiString::DryRunClearNext,

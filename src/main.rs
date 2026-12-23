@@ -1,43 +1,39 @@
-#![allow(dead_code)] // Phase 1: modules are wired into the UI in Phase 2.
+#![allow(dead_code)] // Phase 3 surface (write actions, settings, dry-run) kept ahead of UI wiring
 
-use eframe::egui;
-
+mod app;
 mod config;
 mod i18n;
 mod platform;
 mod uefi;
+mod ui;
+
+use app::{BootSwitchApp, COMPACT_HEIGHT, COMPACT_WIDTH, FULL_HEIGHT, FULL_WIDTH, PreviewFlags};
+use config::AppConfig;
+use eframe::egui;
 
 fn main() -> eframe::Result<()> {
+    let flags = PreviewFlags::parse(std::env::args().skip(1));
+    let config = AppConfig::load();
+    let compact = flags.compact || config.compact_mode;
+    let (width, height) = if compact {
+        (COMPACT_WIDTH, COMPACT_HEIGHT)
+    } else {
+        (FULL_WIDTH, FULL_HEIGHT)
+    };
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("BootSwitch")
-            .with_inner_size(egui::vec2(620.0, 480.0)),
+            .with_app_id("bootswitch")
+            .with_inner_size(egui::vec2(width, height))
+            .with_resizable(false)
+            .with_decorations(!config.use_native_decorations),
         ..Default::default()
     };
 
     eframe::run_native(
         "BootSwitch",
         options,
-        Box::new(|cc| Ok(Box::new(BootSwitchApp::new(cc)))),
+        Box::new(move |cc| Ok(Box::new(BootSwitchApp::new(cc, flags)))),
     )
-}
-
-struct BootSwitchApp;
-
-impl BootSwitchApp {
-    fn new(_cc: &eframe::CreationContext<'_>) -> Self {
-        Self
-    }
-}
-
-impl eframe::App for BootSwitchApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.heading("BootSwitch - UEFI Boot Manager");
-            ui.label("Placeholder UI for Phase 1");
-            ui.separator();
-            ui.label("Core backend modules scaffolded");
-            ui.label("Config, i18n, uefi parsing, platform stubs ready");
-        });
-    }
 }
